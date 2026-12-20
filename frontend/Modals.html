@@ -1,0 +1,149 @@
+    <div class="modal fade" id="modalDetailRapat" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
+                <div class="modal-header border-0 pb-0 d-flex justify-content-center align-items-center position-relative" style="background:linear-gradient(135deg,#667eea,#764ba2); border-radius:14px 14px 0 0; padding-top:1rem; padding-bottom:1rem;">
+                    <h5 class="modal-title text-white fw-bold text-center m-0 w-100 d-flex align-items-center justify-content-center" style="font-size:1rem; min-height: 40px;">
+    <i class="bi bi-info-circle me-2"></i>
+    Detail Informasi Rapat
+</h5>
+                    <button type="button" class="btn-close btn-close-white position-absolute end-0 me-3" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4" id="modal-detail-body"></div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalDetailST" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
+                <div class="modal-header border-0 pb-0 d-flex justify-content-center align-items-center position-relative" style="background:linear-gradient(135deg,#667eea,#764ba2); border-radius:14px 14px 0 0; padding-top:1rem; padding-bottom:1rem;">
+                    <h5 class="modal-title text-white fw-bold text-center m-0 w-100" style="font-size:1rem;"><i class="bi bi-info-circle me-2"></i>Detail Surat Tugas</h5>
+                    <button type="button" class="btn-close btn-close-white position-absolute end-0 me-3" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4" id="modal-st-detail-body"></div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalBacaNotulen" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
+                <div class="modal-header border-0" style="background:linear-gradient(135deg,#667eea,#764ba2);border-radius:14px 14px 0 0;">
+                    <h5 class="modal-title text-white fw-bold" style="font-size:1rem;"><i class="bi bi-journal-text me-2"></i><span id="modal_notulen_judul">Notulen Rapat</span></h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="text-muted mb-2" id="modal_notulen_meta" style="font-size:.78rem;"></div>
+                    <hr class="my-2">
+                    <div id="modal_notulen_isi" style="line-height:1.8;font-size:.9rem;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalEditProfile" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
+                <div class="modal-header border-0" style="background:linear-gradient(135deg,#667eea,#764ba2);border-radius:14px 14px 0 0;">
+                    <h5 class="modal-title text-white fw-bold"><i class="bi bi-pencil-square me-2"></i>Edit Profil</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="formEditProfile" onsubmit="handleUpdateProfile(event)">
+                        <div class="mb-3"><label class="form-label">Nama Lengkap</label><input type="text" class="form-control" id="ep_nama" required></div>
+                        <div class="mb-3"><label class="form-label">No HP</label><input type="text" class="form-control" id="ep_hp"></div>
+                        <div class="mb-3"><label class="form-label">URL Foto</label><input type="url" class="form-control" id="ep_foto" placeholder="https://..."></div>
+                        <div class="mb-3"><label class="form-label">Password Baru (kosongkan jika tidak diubah)</label><input type="password" autocomplete="new-password" class="form-control" id="ep_password" placeholder="Min 8 karakter"></div>
+                        <input type="hidden" id="ep_email">
+                        <button type="submit" class="btn btn-gradient w-100"><i class="bi bi-save me-2"></i>Perbarui Profil</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalPegawaiDetail" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
+                <div class="modal-header border-0" style="background:linear-gradient(135deg,#667eea,#764ba2);border-radius:14px 14px 0 0;">
+                    <h5 class="modal-title text-white fw-bold"><span id="modal_pgw_title">Detail Pegawai</span></h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="formPegawaiDetail" onsubmit="handleUpdatePegawai(event)">
+                        <div class="mb-2"><label class="form-label">Nama</label><input type="text" class="form-control" id="dpgw_nama" required></div>
+                        <div class="mb-2"><label class="form-label">Email</label><input type="email" class="form-control" id="dpgw_email" required></div>
+                        <div class="mb-2"><label class="form-label">NIK/NIP</label><input type="text" class="form-control" id="dpgw_nik"></div>
+                        <div class="mb-2"><label class="form-label">Keterangan</label><input type="text" class="form-control" id="dpgw_keterangan"></div>
+                        <div class="mb-3"><label class="form-label">Nomor Telepon</label><input type="text" class="form-control" id="dpgw_telpon"></div>
+                        <input type="hidden" id="dpgw_old_nama">
+                        <button type="submit" class="btn btn-gradient w-100"><i class="bi bi-save me-2"></i>Update</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalPejabatDetail" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
+                <div class="modal-header border-0" style="background:linear-gradient(135deg,#667eea,#764ba2);border-radius:14px 14px 0 0;">
+                    <h5 class="modal-title text-white fw-bold"><span id="modal_pjb_title">Detail Pejabat</span></h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form id="formPejabatDetail" onsubmit="handleUpdatePejabat(event)">
+                        <div class="mb-2"><label class="form-label">Jabatan</label><input type="text" class="form-control" id="dpjb_jabatan" required></div>
+                        <div class="mb-2"><label class="form-label">Nama Pejabat</label><input type="text" class="form-control" id="dpjb_nama" required></div>
+                        <div class="mb-2"><label class="form-label">Email</label><input type="email" class="form-control" id="dpjb_email"></div>
+                        <div class="mb-3"><label class="form-label">NIK/NIDN/NUPTK</label><input type="text" class="form-control" id="dpjb_nik"></div>
+                        <input type="hidden" id="dpjb_old_nama">
+                        <button type="submit" class="btn btn-gradient w-100"><i class="bi bi-save me-2"></i>Update</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Impor akun user -->
+    <div class="modal fade" id="modalImporUser" tabindex="-1" aria-hidden="true" aria-labelledby="imporJudul">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title" id="imporJudul"><i class="bi bi-file-earmark-arrow-up text-success me-2"></i>Import akun user</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-lg-5">
+                            <div class="small text-muted mb-2">Unggah berkas <b>CSV</b> atau <b>Excel (.xlsx)</b>. Kolom: <code>nama</code> dan <code>email</code> <i>atau</i> <code>id_login</code> (wajib salah satu), <code>hp, role, profil, kategori, password, status</code> (opsional).</div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm mb-2" onclick="imporTemplate()"><i class="bi bi-download me-1"></i>Unduh template CSV</button>
+                            <input type="file" class="form-control form-control-sm" id="impor_file" accept=".csv,.txt,.xlsx,.xls" onchange="imporBaca(this)">
+                            <ul class="small text-muted mt-2 mb-2 ps-3">
+                                <li><b>id_login</b>: ID unik (mis. NIM/NIP) bagi akun tanpa email: 3–40 karakter, huruf/angka/titik/strip. Email boleh dikosongkan bila ID diisi. Akun tanpa email masuk memakai ID dan bisa menambah email kontak sendiri di Profil.</li>
+                                <li><b>Semua akun hasil impor wajib mengganti password</b> saat login pertama.</li>
+                                <li><b>role</b>: User (bawaan), Viewer, Admin, Superadmin (dua terakhir hanya oleh Superadmin).</li>
+                                <li><b>kategori</b>: Mahasiswa, Dosen, Tendik, atau Alumni. Menentukan layanan yang tampil (mis. Legalisasi hanya untuk Alumni). Kosong = belum ditentukan.</li>
+                                <li><b>profil</b>: pemohon (bawaan untuk User), petugas, pejabat, pengelola, legalisasi, pengelola_legalisasi, staf.</li>
+                                <li><b>password</b> kosong &rarr; dibuat otomatis (min. 8 karakter jika diisi).</li>
+                                <li><b>status</b>: Aktif (bawaan) atau Nonaktif.</li>
+                            </ul>
+                            <div class="form-check"><input class="form-check-input" type="checkbox" id="impor_email"><label class="form-check-label small" for="impor_email">Kirim email akun &amp; password ke tiap user <span class="text-muted">(opsional, memakai kuota email)</span></label></div>
+                            <div class="d-flex gap-2 mt-3 flex-wrap">
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="impor_btn_cek" onclick="imporJalan(true)" disabled><i class="bi bi-search me-1"></i>Periksa dulu</button>
+                                <button type="button" class="btn btn-success btn-sm" id="impor_btn_impor" onclick="imporJalan(false)" disabled><i class="bi bi-person-plus me-1"></i>Impor akun</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="impor_btn_unduh" onclick="imporUnduhHasil()"><i class="bi bi-download me-1"></i>Unduh hasil (CSV)</button>
+                            </div>
+                        </div>
+                        <div class="col-lg-7">
+                            <div id="impor_ringkas" class="small mb-2 text-muted">Belum ada berkas.</div>
+                            <div class="imp-tabel"><table class="table table-sm table-hover"><thead><tr><th>#</th><th>Email / ID</th><th>Nama</th><th>Role</th><th>Hasil</th></tr></thead><tbody id="impor_tbody"><tr><td colspan="5" class="text-center text-muted py-4">Pilih berkas untuk melihat pratinjau.</td></tr></tbody></table></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>

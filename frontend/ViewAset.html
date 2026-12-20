@@ -1,0 +1,83 @@
+                <!-- ══════════════ PEMINJAMAN ASET (semua akun) ══════════════ -->
+                <div id="menu-aset-pinjam" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-bag-check text-primary me-2"></i>Peminjaman Aset</div>
+                            <div class="page-sub">Ajukan peminjaman barang atau arsip, lalu pantau progresnya sampai selesai.</div>
+                        </div>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-outline-primary active" id="ast_tab_aju" onclick="astTab('aju')"><i class="bi bi-plus-circle me-1"></i>Ajukan</button>
+                            <button type="button" class="btn btn-outline-primary" id="ast_tab_saya" onclick="astTab('saya')"><i class="bi bi-clock-history me-1"></i>Peminjaman saya</button>
+                        </div>
+                    </div>
+
+                    <div id="ast_pane_aju">
+                        <div id="ast_bloks"></div>
+                        <div class="mb-3">
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="ast_btn_tambah" onclick="astTambahBlok()"><i class="bi bi-plus-circle me-1"></i>Tambah kebutuhan lain</button>
+                            <span class="text-muted ms-2" style="font-size:.76rem;">Untuk aset yang dipakai pada waktu atau keperluan berbeda. Tiap kebutuhan menjadi satu tiket sendiri.</span>
+                        </div>
+
+                        <div class="custom-card p-4 mb-3" id="ast_blok_id">
+                            <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-person-vcard text-primary me-1"></i>Identitas pemohon</h6>
+                            <div class="row g-3">
+                                <div class="col-md-4"><label class="form-label">Nama</label><input type="text" id="ast_id_nama" class="form-control" maxlength="120"></div>
+                                <div class="col-md-4"><label class="form-label">Email</label><input type="email" id="ast_id_email" class="form-control" maxlength="120"></div>
+                                <div class="col-md-4"><label class="form-label">Nomor HP / WhatsApp <span class="text-danger">*</span></label><input type="tel" id="ast_id_hp" class="form-control" maxlength="40" inputmode="tel" placeholder="Contoh: 08123456789"></div>
+                                <div class="col-md-4" id="ast_id_jenis_box" style="display:none;"><label class="form-label">Jenis pemohon</label><select id="ast_id_jenis" class="form-select"><option value="">-</option><option>Mahasiswa</option><option>Dosen</option><option>Tendik</option><option>Alumni</option></select></div>
+                                <div class="col-12">
+                                    <label class="form-label">Foto jaminan <small class="text-muted fw-normal">(opsional · misalnya KTM atau KTP · JPG, PNG, WEBP · maks 5 MB)</small></label>
+                                    <input type="file" id="ast_foto" class="form-control" accept="image/jpeg,image/png,image/webp">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="custom-card p-4 mb-3" id="ast_blok_staf" style="display:none;">
+                            <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-person-check text-warning me-1"></i>Khusus admin dan petugas</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Ajukan atas nama <small class="text-muted fw-normal">(akun pengguna atau data pegawai)</small></label>
+                                    <select id="ast_an_sel" class="form-select" onchange="astAnGanti()"><option value="">Diri sendiri</option></select>
+                                    <div id="ast_an_info" class="text-muted" style="font-size:.76rem;margin-top:3px;"></div>
+                                </div>
+                                <div class="col-12 d-flex flex-column gap-1" style="font-size:.85rem;">
+                                    <label class="d-flex gap-2 align-items-center" style="display:flex;"><input type="checkbox" id="ast_lsetuju"> Setujui langsung (lewati antrean persetujuan)</label>
+                                    <label class="d-flex gap-2 align-items-center" style="display:flex;"><input type="checkbox" id="ast_lserah" onchange="if(this.checked)document.getElementById('ast_lsetuju').checked=true"> Serahkan langsung (unit dipilih otomatis)</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2 mb-4">
+                            <button class="btn btn-gradient" id="ast_btn_aju" onclick="astKirim()"><i class="bi bi-send me-1"></i>Kirim pengajuan</button>
+                            <button class="btn btn-outline-secondary" onclick="astKosongkan()">Kosongkan</button>
+                        </div>
+                    </div>
+
+                    <div id="ast_pane_saya" style="display:none;">
+                        <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                            <input type="text" id="ast_cari" class="form-control form-control-sm" placeholder="🔍 Cari nomor / aset / keperluan..." style="width:250px;" oninput="renderPage('ast')">
+                            <select id="ast_f_status" class="form-select form-select-sm" style="width:150px;" onchange="renderPage('ast')"><option value="">Semua status</option><option>Diajukan</option><option>Disetujui</option><option>Diserahkan</option><option>Selesai</option><option>Ditolak</option><option>Dibatalkan</option></select>
+                        </div>
+                        <div class="custom-card p-0">
+                            <div class="table-wrap" style="max-height:60vh;overflow-y:auto;">
+                                <table class="simrapat-table" style="min-width:820px;">
+                                    <thead><tr><th style="width:130px;text-align:center;">Nomor</th><th style="text-align:center;">Aset</th><th style="width:170px;text-align:center;">Periode</th><th style="width:120px;text-align:center;">Status</th><th style="width:130px;text-align:center;">Aksi</th></tr></thead>
+                                    <tbody id="ast-tbody"><tr><td colspan="5" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                                </table>
+                            </div>
+                            <div class="pagination-bar px-3">
+                                <div class="d-flex align-items-center gap-2"><span class="page-info" id="ast_page_info"></span></div>
+                                <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="ast_per_page" onchange="changePerPage('ast')"><option value="10">10/hal</option><option value="20">20/hal</option><option value="50">50/hal</option></select><div class="page-btns" id="ast_page_btns"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal fade" id="modalAset" tabindex="-1">
+                    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                        <div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
+                            <div class="modal-header"><h5 class="modal-title fw-bold" style="font-size:1rem;"><i class="bi bi-bag-check me-2"></i><span id="asd_judul">Detail peminjaman</span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+                            <div class="modal-body" id="asd_body"></div>
+                            <div class="modal-footer flex-wrap gap-2" id="asd_foot"></div>
+                        </div>
+                    </div>
+                </div>

@@ -1,0 +1,264 @@
+<script>
+        // ══════════════════════════════════════
+        // DASHBOARD
+        // ══════════════════════════════════════
+        function loadDashboardData() {
+            srv.withSuccessHandler(function(res) {
+                if (!res.success) {
+                    Swal.fire('Error', res.message, 'error');
+                    return;
+                }
+                const d = res.data;
+                document.getElementById('dash_total').innerText = d.total;
+                document.getElementById('dash_h0').innerText = d.h0;
+                document.getElementById('dash_h1').innerText = d.h1;
+                document.getElementById('dash_selesai').innerText = d.selesai;
+                document.getElementById('dash_batal').innerText = d.batal;
+                document.getElementById('dash_direncanakan').innerText = d.direncanakan;
+
+                if (chartStatus) chartStatus.destroy();
+                chartStatus = new Chart(document.getElementById('pieChartStatus').getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Direncanakan', 'Selesai', 'Batal'],
+                        datasets: [{
+                            data: [d.direncanakan, d.selesai, d.batal],
+                            backgroundColor: ['#667eea', '#48bb78', '#fc8181'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '65%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    boxWidth: 10,
+                                    font: {
+                                        size: 10
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
+                if (chartMetode) chartMetode.destroy();
+                chartMetode = new Chart(document.getElementById('barChartMetode').getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Online', 'Offline', 'Blended'],
+                        datasets: [{
+                            data: [d.online, d.offline, d.blended],
+                            backgroundColor: ['#4facfe', '#764ba2', '#f6d365'],
+                            borderRadius: 7,
+                            borderSkipped: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                }
+                            }
+                        }
+                    }
+                });
+
+                if (chartBulan) chartBulan.destroy();
+                chartBulan = new Chart(document.getElementById('lineChartBulan').getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+                        datasets: [{
+                            data: d.perBulan,
+                            fill: true,
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102,126,234,.1)',
+                            tension: .4,
+                            pointBackgroundColor: '#667eea',
+                            pointRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                }
+                            }
+                        }
+                    }
+                });
+
+                _rawDash = d.terbaru || [];
+                populateYearFilters();
+                renderPage('dash');
+            }).getDashboardData();
+
+
+
+            // ===== SURAT TUGAS =====
+            // ===== LOAD SURAT TUGAS =====
+            srv.withSuccessHandler(function(res) {
+                if (!res.success) {
+                    console.warn('Gagal load data surat tugas:', res.message);
+                    // Tampilkan pesan di canvas sebagai placeholder
+                    return;
+                }
+                const d = res.data;
+                // Update statistik card
+                document.getElementById('st_total').innerText = d.total || 0;
+                document.getElementById('st_bulan_ini').innerText = d.bulanIni || 0;
+                document.getElementById('st_aktif').innerText = d.aktif || 0;
+                document.getElementById('st_belum_gen').innerText = d.belumGenerate || 0;
+                document.getElementById('st_belum_kirim').innerText = d.belumKirim || 0;
+                document.getElementById('st_rata_peserta').innerText = d.rataPeserta || 0;
+
+                // --- Grafik Status Surat Tugas ---
+                const statusLabels = Object.keys(d.status || {});
+                const statusData = Object.values(d.status || {});
+                // Jika tidak ada data, beri nilai default agar grafik tetap tampil
+                if (statusLabels.length === 0) {
+                    statusLabels.push('Tidak Ada Data');
+                    statusData.push(1);
+                }
+
+                if (chartSTStatus) chartSTStatus.destroy();
+                const ctxStatus = document.getElementById('pieChartST');
+                if (ctxStatus) {
+                    chartSTStatus = new Chart(ctxStatus.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: statusLabels,
+                            datasets: [{
+                                data: statusData,
+                                backgroundColor: ['#667eea', '#48bb78', '#fc8181', '#f6d365', '#4fd1c5'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '65%',
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                        boxWidth: 10,
+                                        font: {
+                                            size: 10
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                // --- Grafik Tren Surat Tugas per Bulan ---
+                const bulanData = d.perBulan || Array(12).fill(0);
+                if (chartSTBulan) chartSTBulan.destroy();
+                const ctxBulan = document.getElementById('barChartST');
+                if (ctxBulan) {
+                    chartSTBulan = new Chart(ctxBulan.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+                            datasets: [{
+                                data: bulanData,
+                                backgroundColor: '#667eea',
+                                borderRadius: 5,
+                                borderSkipped: false
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    display: false
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function(context) {
+                                            return context.parsed.y + ' surat tugas';
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        stepSize: 1
+                                    }
+                                },
+                                x: {
+                                    grid: {
+                                        display: false
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            }).getDashboardDataST();
+            // Load tabel Surat Tugas
+            loadTabelSuratTugasDashboard();
+            loadDashboardTahap1();
+        }
+
+
+
+        function renderTabelDashboard(data) {
+            const tb = document.getElementById('tabel-dashboard-recent');
+            tb.innerHTML = '';
+            if (!data || !data.length) {
+                tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada data.</td></tr>';
+                return;
+            }
+            data.forEach(r => {
+                const st = r.status.toLowerCase();
+                tb.innerHTML += `<tr>
+      <td><span class="badge bg-light text-secondary border fw-semibold" style="font-size:.72rem;">${esc(r.id)}</span>${r.nomorSurat&&r.nomorSurat!=='-'?'<br><small class="text-info" style="font-size:.68rem;">'+esc(r.nomorSurat)+'</small>':''}</td>
+      <td><div class="fw-semibold" style="font-size:.83rem;white-space:normal;word-break:break-word;">${esc(r.nama)}</div><small class="text-muted" style="display:inline-block;white-space:normal;word-break:break-word;"><i class="bi bi-clock" style="font-size:.68rem;"></i> ${esc(r.waktu)} WIB</small></td>
+      <td style="font-size:.8rem;white-space:normal;word-break:break-word;">${esc(r.lokasi)}</td>
+      <td style="font-size:.8rem;white-space:normal;word-break:break-word;">${esc(r.pengundang)}</td>
+      <td class="text-center"><span class="badge bg-secondary bg-opacity-50 text-dark">${esc(r.jumlahPeserta)}</span></td>
+      <td><span class="badge-status badge-${esc(r.tipe.toLowerCase())}">${esc(r.tipe)}</span></td>
+      <td><span class="badge-status badge-${esc(st)}">${esc(r.status)}</span></td>
+    </tr>`;
+            });
+        }
+
+</script>

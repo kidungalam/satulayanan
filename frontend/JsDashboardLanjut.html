@@ -1,0 +1,686 @@
+<script>
+        // ══════════════════════════════════════
+        // SNAPSHOT PDF UNTUK PIMPINAN
+        // ══════════════════════════════════════
+        function bolehKirimSnapshot() {
+            if (typeof currentUser === 'undefined' || !currentUser) return false;
+            return isAdminRole(currentUser.role) || String(currentUser.menuAccess || '').split(',').map(function(s) { return s.trim(); }).indexOf('laporan-export') !== -1;
+        }
+
+        function toggleSnapshot() {
+            const f = document.getElementById('dp-snapshot'), w = document.getElementById('snap-email-wrap');
+            if (!f) return;
+            const buka = f.style.display === 'none';
+            f.style.display = buka ? '' : 'none';
+            if (buka && w) {
+                w.style.display = bolehKirimSnapshot() ? '' : 'none';
+                if (!bolehKirimSnapshot()) document.getElementById('snap_email').value = '';
+            }
+        }
+
+        function selesaiSnapshot() {
+            const btn = document.getElementById('btn-snapshot'), st = document.getElementById('snap-status');
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-file-earmark-pdf me-1"></i>Buat PDF'; }
+            if (st) st.textContent = '';
+        }
+
+        function buatSnapshotUI() {
+            const btn = document.getElementById('btn-snapshot');
+            if (!btn || btn.disabled) return;
+            const p = parameterPeriode(), cek = function(id) { return !!document.getElementById(id).checked; };
+            const opsi = { tahun: p.tahun, bulan: p.bulan, mode: p.mode, bagian: { tindakan: cek('snap_tindakan'), beban: cek('snap_beban'), heatmap: cek('snap_heat') },
+                kirimKe: bolehKirimSnapshot() ? document.getElementById('snap_email').value.trim() : '' };
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyusun PDF...';
+            document.getElementById('snap-status').textContent = 'Biasanya 30–60 detik. Jangan menutup halaman.';
+            document.getElementById('snap-hasil').innerHTML = '';
+            srv.withSuccessHandler(function(res) { selesaiSnapshot(); renderSnapshotHasil(res); })
+                .withFailureHandler(function(err) { selesaiSnapshot(); defaultServerFailure(err); })
+                .buatSnapshotPimpinan(opsi);
+        }
+
+        function renderSnapshotHasil(res) {
+            const el = document.getElementById('snap-hasil');
+            if (!el) return;
+            if (!res || !res.success) {
+                el.innerHTML = '<div class="alert alert-danger py-2 mb-0" style="font-size:.8rem;">' + esc((res && res.message) || 'Gagal membuat snapshot.') + '</div>';
+                return;
+            }
+            let h = '<div class="alert alert-success py-2 mb-2" style="font-size:.8rem;"><i class="bi bi-check-circle-fill me-1"></i>' + esc(res.message || 'Snapshot PDF berhasil dibuat.') +
+                '<div class="text-muted" style="font-size:.72rem;">' + esc(res.nama) + ' · ' + esc(res.periode) + '</div></div>' +
+                '<a class="btn btn-sm btn-danger" target="_blank" rel="noopener noreferrer" href="' + esc(safeUrl(res.urlPdf)) + '"><i class="bi bi-box-arrow-up-right me-1"></i>Buka PDF</a>';
+            if (res.terkirim && res.terkirim.length) h += '<div class="mt-2 text-success" style="font-size:.78rem;"><i class="bi bi-envelope-check me-1"></i>Terkirim ke: ' + res.terkirim.map(esc).join(', ') + '</div>';
+            if (res.gagalKirim && res.gagalKirim.length) h += '<div class="mt-1 text-danger" style="font-size:.78rem;"><i class="bi bi-envelope-x me-1"></i>Gagal dikirim ke: ' + res.gagalKirim.map(esc).join(', ') + '</div>';
+            (res.catatan || []).forEach(function(c) { h += '<div class="mt-1 text-muted" style="font-size:.75rem;"><i class="bi bi-info-circle me-1"></i>' + esc(c) + '</div>'; });
+            el.innerHTML = h;
+        }
+
+        // ══════════════════════════════════════
+        // DASHBOARD TAHAP 3: heatmap kepadatan jadwal rapat
+        // ══════════════════════════════════════
+        const NAMA_HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+        let _heat = null;
+
+        function ymdLokal(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+        function jamLabel(h) { return ('0' + h).slice(-2) + ':00'; }
+
+        // jenis: '3bulan' | '6bulan' | '12bulan' | 'depan30' | 'periode' (mengikuti filter periode dashboard)
+        function rentangHeatmap(jenis) {
+            const t = new Date(), h = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+            const mundur = function(n) { return new Date(h.getFullYear(), h.getMonth() - n, h.getDate()); };
+            if (jenis === '3bulan') return { dari: ymdLokal(mundur(3)), sampai: ymdLokal(h) };
+            if (jenis === '12bulan') return { dari: ymdLokal(mundur(12)), sampai: ymdLokal(h) };
+            if (jenis === 'depan30') return { dari: ymdLokal(h), sampai: ymdLokal(new Date(h.getFullYear(), h.getMonth(), h.getDate() + 30)) };
+            if (jenis === 'periode') {
+                const p = parameterPeriode();
+                return p.bulan ? { dari: ymdLokal(new Date(p.tahun, p.bulan - 1, 1)), sampai: ymdLokal(new Date(p.tahun, p.bulan, 0)) } : { dari: ymdLokal(new Date(p.tahun, 0, 1)), sampai: ymdLokal(new Date(p.tahun, 11, 31)) };
+            }
+            return { dari: ymdLokal(mundur(6)), sampai: ymdLokal(h) };
+        }
+
+        function loadHeatmap() {
+            const r = rentangHeatmap(document.getElementById('hm_rentang').value), m = document.getElementById('hm_metrik').value === 'peserta' ? 'peserta' : 'rapat';
+            document.getElementById('hm-tabel').innerHTML = '<tr><td class="text-center text-primary py-4"><span class="spinner-border spinner-border-sm me-2"></span>Memuat...</td></tr>';
+            srv.withSuccessHandler(function(res) { _heat = (res && res.success) ? res : null; renderHeatmap(res); }).getHeatmapJadwal(r.dari, r.sampai, m);
+        }
+
+        function renderHeatmap(res) {
+            const tb = document.getElementById('hm-tabel'), ringkas = document.getElementById('hm-ringkas'), lg = document.getElementById('hm-legend'), lbl = document.getElementById('hm_label');
+            if (!tb) return;
+            if (!res || !res.success || !res.data) {
+                tb.innerHTML = '<tr><td class="text-center text-danger py-4">' + esc((res && res.message) || 'Gagal memuat data kepadatan.') + '</td></tr>';
+                if (ringkas) ringkas.innerHTML = '';
+                if (lg) lg.innerHTML = '';
+                if (lbl) lbl.textContent = '';
+                renderSlotLonggar();
+                return;
+            }
+            const d = res.data, M = d.matriks || [], unit = d.metrik === 'peserta' ? 'peserta' : 'rapat';
+            if (lbl) lbl.textContent = '· ' + d.dari + ' s/d ' + d.sampai;
+            const j0 = Math.min(7, (d.jamMin === null || d.jamMin === undefined) ? 7 : d.jamMin), j1 = Math.max(18, (d.jamMax === null || d.jamMax === undefined) ? 18 : d.jamMax);
+            const nilai = function(di, h) { return Number((M[di] || [])[h]) || 0; };
+            let maks = 0;
+            for (let di = 0; di < 7; di++) for (let h = j0; h <= j1; h++) maks = Math.max(maks, nilai(di, h));
+            let html = '<tr><th style="width:70px;"></th>';
+            for (let h = j0; h <= j1; h++) html += '<th class="text-center text-muted" style="font-weight:600;">' + ('0' + h).slice(-2) + '</th>';
+            html += '<th class="text-center text-muted" style="width:50px;">Jml</th></tr>';
+            let grand = 0;
+            const kolom = Array(24).fill(0);
+            for (let di = 0; di < 7; di++) {
+                let jmlBaris = 0;
+                for (let h = 0; h < 24; h++) jmlBaris += nilai(di, h);
+                grand += jmlBaris;
+                html += '<tr><td class="fw-semibold" style="font-size:.72rem;">' + esc(NAMA_HARI[di]) + '</td>';
+                for (let h = j0; h <= j1; h++) {
+                    const v = nilai(di, h), a = maks ? v / maks : 0;
+                    kolom[h] += v;
+                    const tip = NAMA_HARI[di] + ' ' + jamLabel(h) + '–' + jamLabel(h + 1) + ': ' + v + ' ' + unit + (d.jumlahMinggu ? ' (≈ ' + fmtAngkaID(v / d.jumlahMinggu, true) + ' per minggu)' : '');
+                    html += '<td class="text-center" title="' + esc(tip) + '" style="height:30px;min-width:30px;border-radius:4px;background:rgba(102,126,234,' + (v ? (0.1 + a * 0.85).toFixed(2) : '0.04') + ');color:' + (a > 0.55 ? '#fff' : '#2d3748') + ';font-weight:600;">' + (v || '') + '</td>';
+                }
+                html += '<td class="text-center text-muted fw-semibold">' + jmlBaris + '</td></tr>';
+            }
+            html += '<tr><td class="text-muted" style="font-size:.72rem;">Jumlah</td>';
+            for (let h = j0; h <= j1; h++) html += '<td class="text-center text-muted fw-semibold">' + kolom[h] + '</td>';
+            html += '<td class="text-center fw-bold">' + grand + '</td></tr>';
+            tb.innerHTML = html;
+            if (ringkas) {
+                ringkas.innerHTML = d.totalRapat ? '<span class="badge bg-primary me-1">' + esc(d.totalRapat) + ' rapat dianalisis</span><span class="badge bg-secondary me-1">' + esc(d.jumlahMinggu) + ' minggu</span>' +
+                    (d.puncak ? '<span class="badge bg-danger">Terpadat: ' + esc(d.puncak.hari) + ' ' + esc(jamLabel(d.puncak.jam)) + ' (' + esc(d.puncak.nilai) + ' ' + unit + ')</span>' : '') :
+                    '<div class="alert alert-light border py-2 px-3 mb-0" style="font-size:.8rem;">Belum ada rapat pada rentang ini.</div>';
+            }
+            if (lg) lg.innerHTML = '<div class="d-flex align-items-center gap-2" style="font-size:.7rem;"><span class="text-muted">0</span><div style="height:8px;width:140px;border-radius:4px;background:linear-gradient(90deg,rgba(102,126,234,.1),rgba(102,126,234,.95));"></div><span class="text-muted">' + esc(maks) + ' ' + unit + '</span></div>';
+            renderSlotLonggar();
+        }
+
+        // jendela `durJam` jam berurutan pada jam kerja 08:00-17:00 dengan beban paling kecil (maks. 2 per hari, tidak saling tumpang)
+        function cariSlotLonggar(M, durJam, termasukSabtu) {
+            const kandidat = [], hariMaks = termasukSabtu ? 5 : 4;
+            for (let d = 0; d <= hariMaks; d++) for (let h = 8; h + durJam <= 17; h++) {
+                let skor = 0;
+                for (let k = 0; k < durJam; k++) skor += Number(((M || [])[d] || [])[h + k]) || 0;
+                kandidat.push({ hari: d, jam: h, skor: skor });
+            }
+            kandidat.sort(function(a, b) { return a.skor - b.skor || a.hari - b.hari || a.jam - b.jam; });
+            const pilih = [], perHari = {};
+            kandidat.forEach(function(c) {
+                if (pilih.length >= 5 || (perHari[c.hari] || 0) >= 2) return;
+                if (pilih.some(function(p) { return p.hari === c.hari && Math.abs(p.jam - c.jam) < durJam; })) return;
+                pilih.push(c); perHari[c.hari] = (perHari[c.hari] || 0) + 1;
+            });
+            return pilih;
+        }
+
+        function renderSlotLonggar() {
+            const el = document.getElementById('hm-slot');
+            if (!el) return;
+            if (!_heat || !_heat.data) { el.innerHTML = '<div class="text-muted" style="font-size:.8rem;">Muat data kepadatan terlebih dahulu.</div>'; return; }
+            const d = _heat.data, dur = parseInt(document.getElementById('hm_durasi').value, 10) || 1, unit = d.metrik === 'peserta' ? 'peserta' : 'rapat';
+            const slot = cariSlotLonggar(d.matriks, dur, !!document.getElementById('hm_sabtu').checked);
+            el.innerHTML = slot.length ? slot.map(function(s, i) {
+                return '<div class="d-flex align-items-center gap-2 py-1 border-bottom"><span class="badge ' + (s.skor === 0 ? 'bg-success' : 'bg-secondary') + ' rounded-pill">' + (i + 1) + '</span>' +
+                    '<div style="font-size:.82rem;"><span class="fw-semibold">' + esc(NAMA_HARI[s.hari]) + ' ' + esc(jamLabel(s.jam)) + '–' + esc(jamLabel(s.jam + dur)) + '</span> <span class="text-muted">' +
+                    (s.skor === 0 ? 'belum pernah ada rapat' : esc(s.skor) + ' ' + unit + ' · ≈ ' + esc(fmtAngkaID(s.skor / (d.jumlahMinggu || 1), true)) + ' per minggu') + '</span></div></div>';
+            }).join('') : '<div class="text-muted" style="font-size:.8rem;">Tidak ada jendela yang memenuhi.</div>';
+        }
+
+        // ══════════════════════════════════════
+        // DASHBOARD TAHAP 2: tab, periode global, KPI + perbandingan, kepatuhan laporan, beban pegawai
+        // ══════════════════════════════════════
+        let _dashPeriode = null, chartYoY = null, chartKepGauge = null, chartKepBulan = null, chartBeban = null, _dpInit = false;
+        const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const KPI_DEF = [
+            { k: ['rapat', 'total'], label: 'Total Rapat', unit: 'n', baik: 'netral', warna: '#667eea' },
+            { k: ['rapat', 'pembatalanPct'], label: 'Tingkat Pembatalan Rapat', unit: 'pct', baik: 'rendah', warna: '#fc8181' },
+            { k: ['rapat', 'notulenPct'], label: 'Rapat Selesai Bernotulen', unit: 'pct', baik: 'tinggi', warna: '#48bb78' },
+            { k: ['rapat', 'rataDurasi'], label: 'Rata-rata Durasi Rapat (menit)', unit: 'n', baik: 'netral', warna: '#4299e1' },
+            { k: ['st', 'total'], label: 'Total Surat Tugas', unit: 'n', baik: 'netral', warna: '#ed8936' },
+            { k: ['st', 'kepatuhanPct'], label: 'Kepatuhan Laporan ST', unit: 'pct', baik: 'tinggi', warna: '#38a169' },
+            { k: ['st', 'orangHari'], label: 'Orang-hari Penugasan', unit: 'n', baik: 'netral', warna: '#dd6b20' },
+            { k: ['stp', 'total'], label: 'Total Surat Tugas Panitia', unit: 'n', baik: 'netral', warna: '#38b2ac' }
+        ];
+
+        function switchDashTab(nama, el) {
+            document.querySelectorAll('.dash-pane').forEach(function(p) { p.classList.toggle('active', p.id === 'dtab-' + nama); });
+            document.querySelectorAll('#dash-tabs .dash-tab').forEach(function(b) { b.classList.toggle('active', b === el); });
+            try { sessionStorage.setItem('simrapat_dashtab', nama); } catch (e) {}
+            if (nama === 'kepadatan' && !_heat) loadHeatmap();
+            if (nama === 'layanan' && typeof lyMuatDashboard === 'function') lyMuatDashboard();
+            const pane = document.getElementById('dtab-' + nama);
+            // grafik yang dibuat saat tab tersembunyi perlu diukur ulang
+            if (pane && window.Chart && Chart.getChart) pane.querySelectorAll('canvas').forEach(function(c) { const g = Chart.getChart(c); if (g) g.resize(); });
+        }
+
+        function initDashboardPeriode() {
+            if (_dpInit) return;
+            _dpInit = true;
+            const th = document.getElementById('dp_tahun'), y = new Date().getFullYear();
+            if (th && th.options.length === 0) { for (let i = y; i >= y - 4; i--) th.add(new Option(i, i)); th.value = String(y); }
+            try {
+                const tersimpan = sessionStorage.getItem('simrapat_dashtab');
+                const tombol = Array.prototype.filter.call(document.querySelectorAll('#dash-tabs .dash-tab'), function(b) { return b.getAttribute('data-tab') === tersimpan; })[0];
+                if (tombol) switchDashTab(tersimpan, tombol);
+            } catch (e) {}
+        }
+
+        function parameterPeriode() {
+            return {
+                tahun: parseInt((document.getElementById('dp_tahun') || {}).value, 10) || new Date().getFullYear(),
+                bulan: parseInt((document.getElementById('dp_bulan') || {}).value, 10) || 0,
+                mode: (document.getElementById('dp_banding') || {}).value === 'tahunlalu' ? 'tahunlalu' : 'sebelumnya'
+            };
+        }
+
+        function loadDashboardPeriode() {
+            const p = parameterPeriode();
+            srv.withSuccessHandler(renderDashboardPeriode).getDashboardPeriode(p.tahun, p.bulan, p.mode);
+        }
+
+        // periode global juga menyaring tabel Rapat & Surat Tugas (hanya saat pengguna mengubahnya)
+        function sinkronTabelPeriode() {
+            const p = parameterPeriode();
+            [['dash_filter_tahun', 'dash_filter_bulan', 'dash'], ['dash_st_filter_tahun', 'dash_st_filter_bulan', 'dash_st']].forEach(function(t) {
+                const th = document.getElementById(t[0]), bl = document.getElementById(t[1]);
+                if (th) {
+                    const v = String(p.tahun);
+                    if (!Array.prototype.some.call(th.options, function(o) { return o.value === v; })) th.add(new Option(v, v));
+                    th.value = v;
+                }
+                if (bl) bl.value = p.bulan ? String(p.bulan) : '';
+                renderPage(t[2]);
+            });
+        }
+
+        function ubahPeriodeDashboard() {
+            loadDashboardPeriode();
+            sinkronTabelPeriode();
+            if (_heat && document.getElementById('hm_rentang').value === 'periode') loadHeatmap();
+        }
+
+        function fmtAngkaID(n, desimal) {
+            if (n === null || n === undefined || isNaN(n)) return '—';
+            const v = desimal ? Math.round(n * 10) / 10 : Math.round(n), b = String(v).split('.');
+            return b[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (b[1] ? ',' + b[1] : '');
+        }
+
+        function fmtKPI(n, unit) {
+            if (n === null || n === undefined) return '—';
+            return unit === 'pct' ? fmtAngkaID(n, true) + '%' : fmtAngkaID(n, !Number.isInteger(n));
+        }
+
+        // baik: 'tinggi' (naik = baik), 'rendah' (naik = buruk), 'netral'
+        function hitungDelta(cur, prev, unit, baik) {
+            if (cur === null || cur === undefined || prev === null || prev === undefined) return { teks: 'Tidak ada pembanding', warna: '#a0aec0' };
+            const d = Math.round((cur - prev) * 10) / 10;
+            if (d === 0) return { teks: '▬ Tetap', warna: '#718096' };
+            const naik = d > 0, tanda = naik ? '+' : '−';
+            let teks = (naik ? '▲ ' : '▼ ') + tanda + fmtAngkaID(Math.abs(d), !Number.isInteger(d)) + (unit === 'pct' ? ' pp' : '');
+            if (unit !== 'pct' && prev) teks += ' (' + tanda + fmtAngkaID(Math.abs(d / prev * 100), true) + '%)';
+            const baikNaik = baik === 'tinggi' ? naik : (baik === 'rendah' ? !naik : null);
+            return { teks: teks, warna: baik === 'netral' ? '#4a5568' : (baikNaik ? '#2f855a' : '#c53030') };
+        }
+
+        function renderKPI(d) {
+            const g = document.getElementById('kpi-grid');
+            if (!g) return;
+            g.innerHTML = KPI_DEF.map(function(def) {
+                const cur = d.sekarang[def.k[0]][def.k[1]], prev = d.sebelumnya[def.k[0]][def.k[1]], dl = hitungDelta(cur, prev, def.unit, def.baik);
+                return '<div class="col-6 col-md-3"><div class="custom-card p-3 h-100" style="border-left:4px solid ' + def.warna + ';">' +
+                    '<div class="text-muted" style="font-size:.72rem;">' + esc(def.label) + '</div>' +
+                    '<div class="fw-bold" style="font-size:1.55rem;line-height:1.2;">' + esc(fmtKPI(cur, def.unit)) + '</div>' +
+                    '<div style="font-size:.76rem;font-weight:600;color:' + dl.warna + ';">' + esc(dl.teks) + '</div>' +
+                    '<div class="text-muted" style="font-size:.68rem;">vs ' + esc(d.pembanding.label) + ': ' + esc(fmtKPI(prev, def.unit)) + '</div></div></div>';
+            }).join('');
+        }
+
+        function renderYoY() {
+            const d = _dashPeriode && _dashPeriode.data, c = document.getElementById('lineChartYoY');
+            if (!d || !c) return;
+            const seri = (document.getElementById('dp_seri') || {}).value || 'semua';
+            const ambil = function(blok) {
+                const b = blok || {};
+                return BULAN_PENDEK.map(function(_, i) { return seri === 'semua' ? ((b.rapat || [])[i] || 0) + ((b.st || [])[i] || 0) + ((b.stp || [])[i] || 0) : ((b[seri] || [])[i] || 0); });
+            };
+            if (chartYoY) chartYoY.destroy();
+            chartYoY = new Chart(c.getContext('2d'), {
+                type: 'line',
+                data: { labels: BULAN_PENDEK, datasets: [
+                    { label: String(d.periode.tahun), data: ambil(d.perBulan.tahun), borderColor: '#667eea', backgroundColor: 'rgba(102,126,234,.15)', tension: .3, fill: true },
+                    { label: String(d.periode.tahun - 1), data: ambil(d.perBulan.tahunLalu), borderColor: '#a0aec0', borderDash: [5, 4], tension: .3, fill: false }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
+            });
+        }
+
+        function renderKepatuhan(d) {
+            const s = d.sekarang.st, teks = document.getElementById('kepatuhan_teks');
+            if (teks) teks.textContent = s.eligible ? fmtAngkaID(s.kepatuhanPct, true) + '% — ' + s.bukti + ' dari ' + s.eligible + ' ST selesai memiliki bukti laporan' : 'Belum ada ST selesai pada periode ini.';
+            const g = document.getElementById('gaugeKepatuhan'), l = document.getElementById('lineChartKepatuhan');
+            if (chartKepGauge) chartKepGauge.destroy();
+            if (g) chartKepGauge = new Chart(g.getContext('2d'), {
+                type: 'doughnut',
+                data: { labels: s.eligible ? ['Sudah ada bukti', 'Belum ada bukti'] : ['Tidak ada data'], datasets: [{ data: s.eligible ? [s.bukti, s.eligible - s.bukti] : [1], backgroundColor: s.eligible ? ['#48bb78', '#fc8181'] : ['#e2e8f0'], borderWidth: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, rotation: -90, circumference: 180, cutout: '68%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+            });
+            if (chartKepBulan) chartKepBulan.destroy();
+            if (l) chartKepBulan = new Chart(l.getContext('2d'), {
+                type: 'line',
+                data: { labels: BULAN_PENDEK, datasets: [{ data: d.kepatuhanBulanan || [], borderColor: '#38a169', backgroundColor: 'rgba(56,161,105,.15)', tension: .3, fill: true, spanGaps: true, pointRadius: 3 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100, ticks: { callback: function(v) { return v + '%'; } } }, x: { grid: { display: false } } } }
+            });
+        }
+
+        function renderBeban(d) {
+            const wrap = document.getElementById('beban-wrap');
+            if (!wrap) return;
+            if (d.bebanPegawai === null || d.bebanPegawai === undefined) { wrap.style.display = 'none'; return; }
+            wrap.style.display = '';
+            const judul = document.getElementById('beban_judul');
+            if (judul) judul.textContent = '(10 teratas · ' + d.periode.label + ')';
+            const c = document.getElementById('barChartBeban'), list = d.bebanPegawai;
+            if (chartBeban) chartBeban.destroy();
+            if (!c) return;
+            chartBeban = new Chart(c.getContext('2d'), {
+                type: 'bar',
+                data: { labels: list.length ? list.map(function(x) { return x.nama; }) : ['Belum ada data'], datasets: [
+                    { label: 'Rapat', data: list.map(function(x) { return x.rapat; }), backgroundColor: '#667eea' },
+                    { label: 'Surat Tugas', data: list.map(function(x) { return x.st; }), backgroundColor: '#ed8936' },
+                    { label: 'Panitia', data: list.map(function(x) { return x.panitia; }), backgroundColor: '#38b2ac' }] },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { x: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false } } } }
+            });
+        }
+
+        function renderDashboardPeriode(res) {
+            if (!res || !res.success || !res.data) return;
+            _dashPeriode = res;
+            const d = res.data, lbl = document.getElementById('dp_label'), th = document.getElementById('dp_tahun');
+            if (lbl) lbl.textContent = '· ' + d.periode.label + ' (vs ' + d.pembanding.label + ')';
+            if (th) { th.innerHTML = (d.tahunTersedia || []).map(function(y) { return '<option value="' + esc(y) + '">' + esc(y) + '</option>'; }).join(''); th.value = String(d.periode.tahun); }
+            renderKPI(d); renderYoY(); renderKepatuhan(d); renderBeban(d);
+        }
+
+        // ══════════════════════════════════════
+        // DASHBOARD TAHAP 1: Perlu Tindakan, Agenda 7 hari, statistik Surat Tugas Panitia
+        // ══════════════════════════════════════
+        let chartSTPPosisi = null, chartSTPBulan = null, chartSTPTugas = null, chartSTPTop = null;
+
+        // buka menu lewat id (mencocokkan tautan sidebar, bukan menyusun selector dari data)
+        function bukaMenu(id) {
+            const tautan = document.querySelectorAll('.sidebar .nav-link[onclick*="switchMenu"]');
+            for (let i = 0; i < tautan.length; i++) {
+                const m = (tautan[i].getAttribute('onclick') || '').match(/switchMenu\('([^']+)'/);
+                if (m && m[1] === id) { switchMenu(id, tautan[i]); return; }
+            }
+        }
+
+        function loadDashboardTahap1() {
+            initDashboardPeriode();
+            loadDashboardPeriode();
+            srv.swr.withSuccessHandler(renderTindakan).getPerluTindakan();
+            srv.swr.withSuccessHandler(renderAgenda).getAgenda7Hari();
+            srv.withSuccessHandler(renderDashboardSTP).getDashboardPanitia();
+        }
+
+        function renderTindakan(res) {
+            const el = document.getElementById('tindakan-list'), badge = document.getElementById('tindakan_total');
+            if (!el || !badge) return;
+            if (!res || !res.success) {
+                el.innerHTML = '<div class="text-muted" style="font-size:.8rem;">Tidak dapat memuat daftar tindakan.</div>';
+                badge.className = 'badge bg-secondary'; badge.textContent = '0';
+                return;
+            }
+            const items = res.items || [];
+            badge.textContent = items.reduce(function(s, x) { return s + (Number(x.jumlah) || 0); }, 0);
+            badge.className = 'badge ' + (items.some(function(x) { return x.tingkat === 'merah'; }) ? 'bg-danger' : (items.length ? 'bg-warning text-dark' : 'bg-success'));
+            if (!items.length) {
+                el.innerHTML = '<div class="text-success" style="font-size:.85rem;"><i class="bi bi-check-circle-fill me-1"></i>Tidak ada yang perlu ditindaklanjuti.</div>';
+                return;
+            }
+            const warna = { merah: '#e53e3e', kuning: '#dd6b20' };
+            el.innerHTML = items.map(function(x) {
+                return '<div class="d-flex align-items-start gap-2 py-2 border-bottom" style="cursor:pointer;" onclick="bukaMenu(' + jsArg(x.menu) + ')">' +
+                    '<span class="badge rounded-pill" style="background:' + (warna[x.tingkat] || '#718096') + ';min-width:30px;">' + esc(x.jumlah) + '</span>' +
+                    '<div style="min-width:0;"><div class="fw-semibold" style="font-size:.82rem;">' + esc(x.label) + '</div>' +
+                    '<div class="text-muted" style="font-size:.72rem;white-space:normal;word-break:break-word;">' + (x.contoh || []).map(esc).join(' · ') + '</div></div>' +
+                    '<i class="bi bi-chevron-right ms-auto text-muted"></i></div>';
+            }).join('');
+        }
+
+        function renderAgenda(res) {
+            const el = document.getElementById('agenda-list'), info = document.getElementById('agenda_rentang');
+            if (!el || !info) return;
+            if (!res || !res.success) {
+                el.innerHTML = '<div class="text-muted" style="font-size:.8rem;">Tidak dapat memuat agenda.</div>';
+                info.textContent = '';
+                return;
+            }
+            const items = (res.data && res.data.items) || [];
+            info.textContent = items.length ? items.length + ' entri' : '';
+            if (!items.length) {
+                el.innerHTML = '<div class="text-muted" style="font-size:.82rem;"><i class="bi bi-calendar-x me-1"></i>Tidak ada kegiatan terjadwal 7 hari ke depan.</div>';
+                return;
+            }
+            const hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const ma = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(res.data.awal || ''));
+            const awal = ma ? new Date(+ma[1], +ma[2] - 1, +ma[3]) : new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+            const warna = { rapat: '#667eea', st: '#ed8936', panitia: '#38b2ac' }, label = { rapat: 'Rapat', st: 'ST', panitia: 'Panitia' };
+            const grup = {};
+            items.forEach(function(x) { (grup[x.tanggal] = grup[x.tanggal] || []).push(x); });
+            el.innerHTML = Object.keys(grup).sort().map(function(tgl) {
+                const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tgl);
+                if (!m) return '';
+                const dt = new Date(+m[1], +m[2] - 1, +m[3]), sel = Math.round((dt - awal) / 86400000), rel = sel === 0 ? 'Hari ini' : (sel === 1 ? 'Besok' : '');
+                return '<div class="mb-2"><div class="fw-bold" style="font-size:.78rem;color:' + (sel === 0 ? '#e53e3e' : '#4a5568') + ';">' + (rel ? rel + ' · ' : '') + hari[dt.getDay()] + ', ' + (+m[3]) + ' ' + bln[+m[2] - 1] + '</div>' +
+                    grup[tgl].map(function(x) {
+                        const warnaX = warna[x.jenis] || '#718096';
+                        const ket = [x.tempat || '', x.jumlah ? x.jumlah + ' peserta' : '', x.totalHari > 1 ? 'hari ke-' + x.hariKe + '/' + x.totalHari : ''].filter(Boolean).map(esc).join(' · ');
+                        return '<div class="d-flex gap-2 align-items-start py-1"><span style="width:8px;height:8px;border-radius:50%;background:' + warnaX + ';margin-top:6px;flex:none;"></span>' +
+                            '<div style="min-width:0;"><div style="font-size:.82rem;word-break:break-word;"><span class="badge" style="background:' + warnaX + ';font-size:.6rem;">' + esc(label[x.jenis] || '') + '</span> ' +
+                            (x.jam ? '<span class="fw-semibold">' + esc(x.jam) + '</span> ' : '') + esc(x.judul) + '</div>' +
+                            (ket ? '<div class="text-muted" style="font-size:.72rem;word-break:break-word;">' + ket + '</div>' : '') + '</div></div>';
+                    }).join('') + '</div>';
+            }).join('');
+        }
+
+        function batangHorizontal(idKanvas, lama, daftar, warna) {
+            if (lama) lama.destroy();
+            const c = document.getElementById(idKanvas);
+            if (!c) return null;
+            const ada = !!(daftar && daftar.length);
+            return new Chart(c.getContext('2d'), {
+                type: 'bar',
+                data: { labels: ada ? daftar.map(function(x) { return x.nama; }) : ['Belum ada data'], datasets: [{ data: ada ? daftar.map(function(x) { return x.jumlah; }) : [0], backgroundColor: warna, borderRadius: 4 }] },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } }
+            });
+        }
+
+        function renderDashboardSTP(res) {
+            if (!res || !res.success || !res.data) return;
+            const d = res.data, isi = function(id, v) { const el = document.getElementById(id); if (el) el.innerText = v; };
+            isi('stp_total', d.total || 0); isi('stp_bulan_ini', d.bulanIni || 0); isi('stp_berlangsung', d.berlangsung || 0); isi('stp_belum_gen', d.belumGenerate || 0); isi('stp_rata_anggota', d.rataAnggota || 0);
+            const POS = ['Akan datang', 'Berlangsung', 'Selesai', 'Batal'], WARNA = { 'Akan datang': '#667eea', 'Berlangsung': '#f6ad55', 'Selesai': '#48bb78', 'Batal': '#fc8181' };
+            const posisi = d.posisi || {}, perBulan = d.perBulan || {};
+            const lab = POS.filter(function(p) { return (posisi[p] || 0) > 0; }), ada = lab.length > 0;
+            if (chartSTPPosisi) chartSTPPosisi.destroy();
+            const c1 = document.getElementById('pieChartSTP');
+            if (c1) chartSTPPosisi = new Chart(c1.getContext('2d'), {
+                type: 'doughnut',
+                data: { labels: ada ? lab : ['Tidak Ada Data'], datasets: [{ data: ada ? lab.map(function(p) { return posisi[p]; }) : [1], backgroundColor: ada ? lab.map(function(p) { return WARNA[p]; }) : ['#e2e8f0'], borderWidth: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+            });
+            if (chartSTPBulan) chartSTPBulan.destroy();
+            const c2 = document.getElementById('barChartSTPBulan');
+            const seri = POS.filter(function(p) { return (perBulan[p] || []).some(function(n) { return n > 0; }); });
+            if (c2) chartSTPBulan = new Chart(c2.getContext('2d'), {
+                type: 'bar',
+                data: { labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+                    datasets: seri.length ? seri.map(function(p) { return { label: p, data: perBulan[p], backgroundColor: WARNA[p], borderRadius: 3 }; }) : [{ label: 'Tidak Ada Data', data: Array(12).fill(0), backgroundColor: '#e2e8f0' }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+                    scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } }
+            });
+            chartSTPTugas = batangHorizontal('barChartSTPTugas', chartSTPTugas, d.tugas, '#38b2ac');
+            const sembunyiTop = d.topPegawai === null || d.topPegawai === undefined;
+            const top = document.getElementById('stp-top-wrap'), tg = document.getElementById('stp-tugas-wrap');
+            if (top) top.style.display = sembunyiTop ? 'none' : '';
+            if (tg) tg.className = sembunyiTop ? 'col-12' : 'col-md-6';
+            if (!sembunyiTop) chartSTPTop = batangHorizontal('barChartSTPTop', chartSTPTop, d.topPegawai, '#667eea');
+        }
+
+        // ══════════════════════════════════════
+        // FASE 5: rentang tugas ST, durasi & bentrok rapat, laporan ST, riwayat pegawai, ekspor Excel
+        // ══════════════════════════════════════
+        function tglTugasSingkat(s) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+            if (!m) return '';
+            const b = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], h = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+            const d = new Date(+m[1], +m[2] - 1, +m[3]);
+            return h[d.getDay()] + ', ' + (+m[3]) + ' ' + b[+m[2] - 1] + ' ' + m[1];
+        }
+
+        // teks rentang tugas: satu hari bila tanggal selesai kosong/sama; jam selesai opsional
+        function rentangTugas(r) {
+            const tm = tglTugasSingkat(r.tglMulai), ts = tglTugasSingkat(r.tglSelesai), jm = r.jamMulai || '', js = r.jamSelesai || '';
+            const satuHari = !ts || r.tglSelesai === r.tglMulai;
+            const zn = (r.zona === 'WITA' || r.zona === 'WIT') ? r.zona : 'WIB';
+            if (satuHari) return tm + (jm ? ' · ' + jm + (js ? '–' + js : '') + ' ' + zn : '');
+            return tm + (jm ? ' ' + jm : '') + ' s/d ' + ts + (js ? ' ' + js : '') + (jm || js ? ' ' + zn : '');
+        }
+
+        function jamSelesaiRapat(r) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(r.rawTanggal || ''));
+            if (!m) return '-';
+            const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5] + (parseInt(r.durasi, 10) || 60));
+            return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+        }
+
+        function hitungJamSelesaiRapat() {
+            const el = document.getElementById('rapat_jam_selesai');
+            if (!el) return;
+            const v = (document.getElementById('tanggal') || {}).value || '', dur = parseInt((document.getElementById('durasi') || {}).value, 10);
+            el.textContent = (v && dur) ? '(selesai ± ' + jamSelesaiRapat({ rawTanggal: v, durasi: dur }) + ' WIB)' : '';
+        }
+
+        function htmlBentrok(res) {
+            const alasan = function(a) {
+                return a.jenis === 'peserta' ? 'Peserta bentrok (' + esc(a.jumlah) + '): ' + a.nama.map(esc).join(', ') : 'Ruang/tempat sama: ' + a.nama.map(esc).join(', ');
+            };
+            return '<div style="text-align:left;font-size:.85rem;">Agenda ini bentrok dengan jadwal lain:<ul class="mt-2 mb-0">' +
+                res.bentrok.map(function(b) {
+                    return '<li class="mb-2"><strong>' + esc(b.id) + '</strong> — ' + esc(b.nama) + '<br><small class="text-muted">' + esc(b.waktu) + '</small><br>' +
+                        b.alasan.map(function(a) { return '<small>• ' + alasan(a) + '</small>'; }).join('<br>') + '</li>';
+                }).join('') + '</ul>' +
+                (res.total > res.bentrok.length ? '<div class="text-muted mt-1">…dan ' + esc(res.total - res.bentrok.length) + ' lainnya.</div>' : '') +
+                '<div class="mt-2">Tetap simpan agenda ini?</div></div>';
+        }
+
+        // peringatan lunak: pengguna boleh tetap menyimpan; kegagalan pemeriksaan tidak menghalangi penyimpanan
+        function cekBentrokLalu(fd, lanjut) {
+            Swal.fire({ title: 'Memeriksa jadwal...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            // pemeriksaan bentrok hanya peringatan lunak: bila server tidak menjawab dalam 12 detik, lanjut menyimpan
+            // (jawaban yang datang terlambat diabaikan) agar layar tidak menggantung.
+            let selesai = false;
+            const batas = setTimeout(function() {
+                if (selesai) return; selesai = true;
+                try { Swal.close(); } catch (e) {}
+                Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Pemeriksaan jadwal dilewati (server lambat)', showConfirmButton: false, timer: 2500 });
+                lanjut();
+            }, 12000);
+            srv.withSuccessHandler(function(res) {
+                if (selesai) return; selesai = true; clearTimeout(batas);
+                if (!res || !res.success || !res.bentrok || !res.bentrok.length) { lanjut(); return; }
+                Swal.fire({ title: 'Jadwal bentrok', icon: 'warning', html: htmlBentrok(res), showCancelButton: true, confirmButtonText: 'Tetap simpan', cancelButtonText: 'Periksa lagi', confirmButtonColor: '#e53e3e' })
+                    .then(function(r) { if (r.isConfirmed) lanjut(); });
+            }).withFailureHandler(function() { if (selesai) return; selesai = true; clearTimeout(batas); lanjut(); }).cekBentrokRapat(fd);
+        }
+
+        function simpanRapatKeServer(fd) {
+            Swal.fire({ title: 'Menyimpan...', didOpen: () => Swal.showLoading() });
+            srv.withSuccessHandler(function(res) {
+                if (res.success) {
+                    Swal.fire('Berhasil!', res.message, 'success');
+                    resetFormInput();
+                    loadTabelInput();
+                    loadDashboardJikaAktif();
+                } else Swal.fire('Gagal!', res.message, 'error');
+            }).withFailureHandler(function(err) {
+                Swal.fire('Error Server', err.message || err, 'error');
+            }).simpanDataRapat(fd);
+        }
+
+        // ---------- ekspor Excel (Google Sheet + tautan unduh .xlsx) ----------
+        function eksporExcelUI(jenis, params) {
+            Swal.fire({ title: 'Menyiapkan Excel...', html: 'Membuat berkas ekspor.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            srv.withSuccessHandler(function(res) {
+                if (!res || !res.success) { Swal.fire('Gagal!', (res && res.message) || 'Ekspor gagal.', 'error'); return; }
+                Swal.fire({
+                    title: 'Berkas siap', icon: 'success', showCancelButton: true, showDenyButton: true,
+                    html: '<div style="font-size:.85rem;">' + esc(res.nama) + ' (' + esc(res.jumlahBaris) + ' baris)</div><div class="text-muted mt-1" style="font-size:.76rem;">Tautan unduhan mengikuti pengaturan berbagi dokumen. Berkas ekspor dihapus otomatis setelah 7 hari.</div>',
+                    confirmButtonText: 'Unduh Excel', denyButtonText: 'Buka di Sheets', cancelButtonText: 'Tutup'
+                }).then(function(r) {
+                    if (r.isConfirmed) window.open(safeUrl(res.urlExcel), '_blank');
+                    else if (r.isDenied) window.open(safeUrl(res.urlSheet), '_blank');
+                });
+            }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).eksporExcel(jenis, params);
+        }
+
+        function eksporRapatExcel() {
+            eksporExcelUI('rapat', { bulan: document.getElementById('lap_bulan').value, tahun: document.getElementById('lap_tahun').value });
+        }
+
+        // ---------- Laporan Surat Tugas ----------
+        let _rawLapST = null;
+
+        function initLaporanST() {
+            const th = document.getElementById('lst_tahun');
+            if (th.options.length <= 1) { const y = new Date().getFullYear(); for (let i = y; i >= y - 5; i--) th.add(new Option(i, i)); }
+        }
+
+        function parameterLaporanST() {
+            return { bulan: document.getElementById('lst_bulan').value, tahun: document.getElementById('lst_tahun').value, status: document.getElementById('lst_status').value, bukti: document.getElementById('lst_bukti').value };
+        }
+
+        function loadLaporanST() {
+            const p = parameterLaporanST();
+            document.getElementById('lst-tbody').innerHTML = skelBaris(9);
+            srv.withSuccessHandler(function(res) { _rawLapST = (res && res.success) ? res : null; renderLaporanST(res); }).getLaporanST(p.bulan, p.tahun, p.status, p.bukti);
+        }
+
+        function renderLaporanST(res) {
+            const sum = document.getElementById('lst-ringkas'), tb = document.getElementById('lst-tbody');
+            if (!res || !res.success) {
+                sum.innerHTML = '';
+                tb.innerHTML = '<tr><td colspan="9" class="text-center text-danger py-4">' + esc((res && res.message) || 'Gagal memuat laporan.') + '</td></tr>';
+                return;
+            }
+            const r = res.ringkas;
+            const kartu = function(judul, nilai, warna) {
+                return '<div class="col-6 col-md-4 col-xl"><div class="custom-card p-3 text-center"><div class="fw-bold" style="font-size:1.35rem;color:' + warna + ';">' + esc(nilai) + '</div><div class="text-muted" style="font-size:.74rem;">' + esc(judul) + '</div></div></div>';
+            };
+            sum.innerHTML = kartu('Total Surat Tugas', r.total, '#4c51bf') + kartu('Terlaksana', r.status.Terlaksana || 0, '#2f855a') + kartu('Bukti Laporan Ada', r.buktiAda, '#2b6cb0') +
+                kartu('Terlambat Lapor', r.belumLapor, r.belumLapor ? '#c53030' : '#718096') + kartu('Rata-rata Peserta', r.rataPeserta, '#b7791f');
+            const warna = { Terlaksana: 'bg-success', Tergenerate: 'bg-info text-dark', Direncanakan: 'bg-warning text-dark', Batal: 'bg-danger' };
+            tb.innerHTML = res.data.length ? res.data.map(function(x, i) {
+                return '<tr><td class="text-center">' + (i + 1) + '</td><td><span class="badge bg-light text-secondary border" style="font-size:.7rem;">' + esc(x.id) + '</span><div class="text-muted" style="font-size:.72rem;">' + esc(x.nomor || '-') + '</div></td>' +
+                    '<td style="font-size:.82rem;white-space:normal;word-break:break-word;">' + esc(x.judul) + '</td><td style="font-size:.78rem;">' + esc(rentangTugas(x)) + '</td>' +
+                    '<td style="font-size:.78rem;white-space:normal;">' + esc(x.tempat || '-') + '</td><td style="font-size:.78rem;">' + esc(x.peminta || '-') + '</td><td class="text-center">' + esc(x.jumlahPeserta) + '</td>' +
+                    '<td class="text-center"><span class="badge ' + (warna[x.status] || 'bg-secondary') + '">' + esc(x.status) + '</span></td>' +
+                    '<td class="text-center">' + (x.bukti ? '<span class="badge bg-success">Ada</span>' : (x.terlambatLapor ? '<span class="badge bg-danger">Terlambat</span>' : '<span class="badge bg-secondary">Belum</span>')) + '</td></tr>';
+            }).join('') : '<tr><td colspan="9" class="text-center text-muted py-4">Tidak ada data untuk filter ini.</td></tr>';
+        }
+
+        function cetakLaporanST() {
+            if (!_rawLapST || !_rawLapST.data) return Swal.fire('Perhatian', 'Tampilkan laporan terlebih dahulu!', 'warning');
+            const r = _rawLapST.ringkas, win = window.open('', '_blank');
+            win.document.write('<html><head><title>Laporan Surat Tugas</title><style>body{font-family:Arial,sans-serif;padding:20px;font-size:12px;}table{width:100%;border-collapse:collapse;margin-top:14px;}th,td{border:1px solid #444;padding:5px 6px;text-align:left;vertical-align:top;}th{background:#eee;}</style></head><body>');
+            win.document.write('<h2>Rekapitulasi Laporan Surat Tugas</h2><div>Total ' + esc(r.total) + ' surat · Terlaksana ' + esc(r.status.Terlaksana || 0) + ' · Bukti laporan ada ' + esc(r.buktiAda) + ' · Terlambat lapor ' + esc(r.belumLapor) + '</div>');
+            win.document.write(document.getElementById('lst-container').innerHTML);
+            win.document.write('</body></html>');
+            win.document.close();
+            setTimeout(function() { win.print(); }, 500);
+        }
+
+        function eksporLaporanSTExcel() {
+            eksporExcelUI('st', parameterLaporanST());
+        }
+
+        // ---------- Riwayat per pegawai ----------
+        let _rawRiwayat = null;
+
+        function initRiwayatPegawai() {
+            const th = document.getElementById('rw_tahun');
+            if (th.options.length <= 1) { const y = new Date().getFullYear(); for (let i = y; i >= y - 5; i--) th.add(new Option(i, i)); }
+            const isi = function() {
+                const sel = document.getElementById('rw_pegawai'), cur = sel.value;
+                sel.innerHTML = '<option value="">-- Pilih pegawai --</option>' + (_daftarPegawai || []).filter(function(p) { return p.email; }).map(function(p) {
+                    return '<option value="' + esc(p.email) + '">' + esc(p.nama) + ' (' + esc(p.email) + ')</option>';
+                }).join('');
+                sel.value = cur;
+                if (window.jQuery && jQuery.fn && jQuery.fn.select2 && !jQuery(sel).hasClass('select2-hidden-accessible')) jQuery(sel).select2({ width: '100%', placeholder: 'Cari pegawai...' });
+            };
+            if (_daftarPegawai && _daftarPegawai.length) isi();
+            else srv.withSuccessHandler(function(list) { _daftarPegawai = list || []; isi(); }).getDaftarPegawai();
+        }
+
+        function loadRiwayatPegawai() {
+            const em = document.getElementById('rw_pegawai').value, th = document.getElementById('rw_tahun').value;
+            if (!em) return Swal.fire('Perhatian', 'Pilih pegawai terlebih dahulu!', 'warning');
+            document.getElementById('rw-tbody').innerHTML = skelBaris(7);
+            srv.withSuccessHandler(function(res) { _rawRiwayat = (res && res.success) ? res : null; renderRiwayat(res); }).getRiwayatPegawai(em, th);
+        }
+
+        function renderRiwayat(res) {
+            const sum = document.getElementById('rw-ringkas');
+            if (!res || !res.success) {
+                sum.innerHTML = '<div class="alert alert-danger mb-0">' + esc((res && res.message) || 'Gagal memuat riwayat.') + '</div>';
+                document.getElementById('rw-tbody').innerHTML = '';
+                return;
+            }
+            const r = res.ringkas, p = res.pegawai;
+            const tahun = Object.keys(r.perTahun).sort().reverse().map(function(y) { const t = r.perTahun[y]; return esc(y) + ': ' + esc(t.rapat) + ' rapat, ' + esc(t.st) + ' ST, ' + esc(t.panitia) + ' panitia'; }).join(' · ');
+            sum.innerHTML = '<div class="custom-card p-3"><div class="fw-bold">' + esc(p.nama) + ' <span class="text-muted fw-normal" style="font-size:.8rem;">' + esc(p.email) + (p.nik ? ' · NIK/NIP ' + esc(p.nik) : '') + '</span></div>' +
+                '<div class="mt-2"><span class="badge bg-primary me-1">Rapat ' + esc(r.rapat) + '</span><span class="badge bg-warning text-dark me-1">Surat Tugas ' + esc(r.st) + '</span><span class="badge bg-info text-dark me-1">Panitia ' + esc(r.panitia) + '</span>' +
+                (r.stTanpaBukti ? '<span class="badge bg-danger">Belum lapor ' + esc(r.stTanpaBukti) + '</span>' : '') + '</div>' +
+                (tahun ? '<div class="text-muted mt-2" style="font-size:.76rem;">' + tahun + '</div>' : '') +
+                (res.dipotong ? '<div class="alert alert-warning py-1 px-2 mt-2 mb-0" style="font-size:.78rem;">Menampilkan 1000 data terbaru dari ' + esc(res.total) + '. Persempit dengan filter tahun.</div>' : '') + '</div>';
+            filterRiwayat();
+        }
+
+        function filterRiwayat() {
+            const res = _rawRiwayat, tb = document.getElementById('rw-tbody');
+            if (!res) return;
+            const jn = document.getElementById('rw_jenis').value;
+            const rows = res.items.filter(function(x) { return !jn || x.jenis === jn; });
+            const lbl = { rapat: '<span class="badge bg-primary">Rapat</span>', st: '<span class="badge bg-warning text-dark">Surat Tugas</span>', panitia: '<span class="badge bg-info text-dark">Panitia</span>' };
+            tb.innerHTML = rows.length ? rows.map(function(x) {
+                return '<tr><td class="text-center">' + (lbl[x.jenis] || esc(x.jenis)) + '</td><td style="font-size:.76rem;word-break:break-word;">' + esc(x.id) + '</td>' +
+                    '<td style="font-size:.82rem;white-space:normal;word-break:break-word;">' + esc(x.judul) + '</td><td style="font-size:.78rem;">' + esc(x.tanggal) + (x.jam ? ' · ' + esc(x.jam) : '') + '</td>' +
+                    '<td style="font-size:.78rem;white-space:normal;">' + esc(x.tempat || '-') + '</td><td style="font-size:.78rem;">' + esc(x.peran || '-') + '</td>' +
+                    '<td class="text-center" style="font-size:.76rem;">' + esc(x.status) + (x.terlambatLapor ? '<br><span class="badge bg-danger">Belum lapor</span>' : '') + '</td></tr>';
+            }).join('') : '<tr><td colspan="7" class="text-center text-muted py-4">Tidak ada riwayat untuk filter ini.</td></tr>';
+        }
+
+        function eksporRiwayatExcel() {
+            const em = document.getElementById('rw_pegawai').value;
+            if (!em) return Swal.fire('Perhatian', 'Pilih pegawai terlebih dahulu!', 'warning');
+            eksporExcelUI('riwayat', { email: em, tahun: document.getElementById('rw_tahun').value });
+        }
+
+</script>

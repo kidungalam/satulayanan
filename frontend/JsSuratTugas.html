@@ -1,0 +1,618 @@
+<script>
+        // ══════════════════════════════════════
+        // SURAT TUGAS — INPUT
+        // ══════════════════════════════════════
+        function loadTabelSuratTugasInput() {
+            document.getElementById('tabel-st-input').innerHTML = skelBaris(7);
+            srv.swr.withSuccessHandler(function(list) {
+                _rawSti = list || [];
+                _rawStg = list || [];
+                _rawStm = list || [];
+                renderPage('sti');
+            }).getListSuratTugas();
+        }
+
+        function badgeStatusST(status) {
+            let label = status || 'Direncanakan';
+            if (String(label).toLowerCase() === 'selesai') label = 'Terlaksana';     // data lama
+            const st = String(label).toLowerCase();
+            const cls = st === 'tergenerate' ? 'badge-tergenerate' : st === 'terlaksana' ? 'badge-terlaksana' : st === 'batal' ? 'badge-batal' : 'badge-direncanakan';
+            return '<span class="badge-status ' + esc(cls) + '">' + esc(label) + '</span>';
+        }
+
+        function statusOptionsST(cur) {
+            let c = String(cur || 'Direncanakan').toLowerCase();
+            if (c === 'selesai') c = 'terlaksana';
+            return [['Direncanakan', '📋'], ['Tergenerate', '📄'], ['Terlaksana', '✅'], ['Batal', '❌']]
+                .map(p => '<option value="' + p[0] + '"' + (c === p[0].toLowerCase() ? ' selected' : '') + '>' + p[1] + ' ' + p[0] + '</option>').join('');
+        }
+
+        function ubahStatusST(id, st) {
+            srv.withSuccessHandler(function(res) {
+                if (res.success) {
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Status diperbarui', showConfirmButton: false, timer: 1800 });
+                    loadTabelSuratTugasInput();
+                } else {
+                    Swal.fire({ title: 'Gagal!', text: res.message, icon: 'error' });
+                    loadTabelSuratTugasInput();
+                }
+            }).updateStatusSuratTugas(id, st);
+        }
+
+        function renderTabelStInput(data) {
+            const tb = document.getElementById('tabel-st-input');
+            tb.innerHTML = '';
+            if (!data || !data.length) {
+                tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada data Surat Tugas.</td></tr>';
+                return;
+            }
+            data.forEach(r => {
+                tb.innerHTML += `<tr>
+      <td class="text-center"><span class="badge bg-light text-secondary border fw-semibold" style="font-size:.7rem;">${esc(r.id)}</span>${r.nomor?'<br><small class="text-info" style="font-size:.68rem;">'+esc(r.nomor)+'</small>':''}</td>
+      <td><div class="fw-semibold" style="font-size:.82rem;">${esc(r.judul)}</div>${(r.rapatTerkait && r.rapatTerkait.length) ? '<div class="text-success" style="font-size:.68rem;"><i class="bi bi-link-45deg"></i> Rapat terkait: '+r.rapatTerkait.map(esc).join(', ')+'</div>' : ''}<small class="text-muted"><i class="bi bi-calendar-range" style="font-size:.67rem;"></i> ${esc(rentangTugas(r))}</small></td>
+      <td style="font-size:.8rem;">${esc(r.tempat||'-')}</td>
+      <td style="font-size:.8rem;">${esc(r.pemintaNama||'-')}</td>
+      <td class="text-center"><span class="badge bg-secondary bg-opacity-50 text-dark">${esc(r.jumlahPeserta)}</span></td>
+      <td class="text-center"><select class="form-select form-select-sm" style="width:130px;font-size:.72rem;padding:3px 6px;" onchange="ubahStatusST(${jsArg(r.id)},this.value)">${statusOptionsST(r.statusPenugasan)}</select></td>
+      <td class="text-center">
+        <div class="d-flex gap-1 justify-content-center flex-wrap">
+          <button class="btn btn-xs btn-outline-info" title="Lihat Detail" onclick="viewSuratTugas(${jsArg(r.id)})"><i class="bi bi-eye"></i></button>
+          <button class="btn btn-xs btn-outline-danger" title="Cetak PDF" onclick="cetakSuratTugas(${jsArg(r.id)})"><i class="bi bi-printer"></i></button>
+          <button class="btn btn-xs btn-outline-warning" title="Edit" onclick="editSuratTugas(${jsArg(r.id)})"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-xs btn-outline-secondary" title="Gandakan (salin sebagai surat tugas baru)" aria-label="Gandakan surat tugas" onclick="gandakanSuratTugas(${jsArg(r.id)})"><i class="bi bi-copy"></i></button>
+          <button class="btn btn-xs btn-outline-danger" title="Hapus" onclick="hapusSuratTugas(${jsArg(r.id)})"><i class="bi bi-trash"></i></button>
+        </div>
+      </td>
+    </tr>`;
+            });
+        }
+
+        function viewSuratTugas(id) {
+            const r = _rawSti.find(x => x.id === id);
+            if (!r) return;
+            document.getElementById('modal-st-detail-body').innerHTML = `
+    <div class="row g-2 text-wrap text-break">
+      <div class="col-md-6">
+        <div class="detail-label">ID Surat Tugas</div><div class="detail-value">${esc(r.id)}</div>
+        <div class="detail-label">Nomor Surat</div><div class="detail-value">${esc(r.nomor||'-')}</div>
+        <div class="detail-label">Tanggal Surat</div><div class="detail-value">${esc(formatTanggalIndo24(r.tglSurat||'-'))}</div>
+        <div class="detail-label">Judul Kegiatan</div><div class="detail-value">${esc(r.judul)}</div>
+        <div class="detail-label">Waktu Tugas</div><div class="detail-value">${esc(rentangTugas(r))}</div>
+      </div>
+      <div class="col-md-6">
+        <div class="detail-label">Penyelenggara</div><div class="detail-value">${esc(r.penyelenggara||'-')}</div>
+        <div class="detail-label">Tempat</div><div class="detail-value">${esc(r.tempat||'-')}</div>
+        <div class="detail-label">Peminta Surat</div><div class="detail-value">${esc(r.pemintaNama||'-')} (${esc(r.pemintaEmail||'-')})</div>
+        <div class="detail-label">Status</div><div class="detail-value">${badgeStatusST(r.statusPenugasan)}</div>
+      </div>
+      <div class="col-12">
+        <div class="detail-label">Daftar Peserta (${esc(r.jumlahPeserta)} orang)</div>
+        <div style="background:#f8fafc;border-radius:8px;padding:8px;font-size:.8rem;max-height:120px;overflow-y:auto;">
+          ${(r.pesertaNama||'-').split('|').filter(n=>n.trim()!=='').map(n=>'<span class="badge bg-light text-dark border me-1 mb-1 text-wrap text-break">'+esc(n.trim())+'</span>').join('')||'-'}
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="detail-label mt-2">Dokumen</div>
+        <div class="d-flex gap-2 flex-wrap">
+          ${r.urlFlyer?'<a href="'+safeUrl(r.urlFlyer)+'" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="bi bi-image me-1"></i>Flyer</a>':''}
+          ${r.urlDocs?'<a href="'+safeUrl(r.urlDocs)+'" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-text me-1"></i>Docs</a>':''}
+          ${r.urlPdf?'<a href="'+safeUrl(r.urlPdf)+'" target="_blank" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>':''}
+          ${(!r.urlDocs&&!r.urlPdf)?'<span class="text-muted" style="font-size:.82rem;">Belum digenerate.</span>':''}
+        </div>
+      </div>
+    </div>`;
+            new bootstrap.Modal(document.getElementById('modalDetailST')).show();
+        }
+
+        function cetakSuratTugas(id) {
+            const r = _rawSti.find(x => x.id === id);
+            if (!r) return;
+            if (r.urlPdf) {
+                window.open(r.urlPdf, '_blank');
+                return;
+            }
+            Swal.fire({
+                title: 'Dokumen Belum Digenerate',
+                text: 'Surat Tugas ini belum memiliki PDF. Generate dokumen terlebih dahulu di menu Generate Surat Tugas?',
+                icon: 'info',
+                showCancelButton: true,
+                confirmButtonText: 'Generate Sekarang',
+                cancelButtonText: 'Nanti'
+            }).then(res => {
+                if (res.isConfirmed) {
+                    Swal.fire({
+                        title: 'Memproses...',
+                        html: 'Merakit dokumen Surat Tugas.<br>Mohon tunggu beberapa detik.',
+                        allowOutsideClick: false,
+                        didOpen: () => Swal.showLoading()
+                    });
+                    srv.withSuccessHandler(function(out) {
+                        if (out.success) {
+                            Swal.fire({ title: 'Berhasil!', html: htmlHasilGenerateST(out), icon: 'success' });
+                            loadTabelSuratTugasInput();
+                            if (out.urlPdf) window.open(out.urlPdf, '_blank');
+                        } else Swal.fire('Gagal!', out.message, 'error');
+                    }).generateDokumenST(id);
+                }
+            });
+        }
+
+        function editSuratTugas(id) {
+            const r = _rawSti.find(x => x.id === id);
+            if (!r) return Swal.fire('Error', 'Data tidak ditemukan', 'error');
+            document.getElementById('st_edit_id').value = r.id;
+            document.getElementById('st_nomor').value = r.nomor || '';
+            document.getElementById('st_tgl_surat').value = formatDateToInput(r.tglSurat || '');
+            document.getElementById('st_judul').value = r.judul || '';
+            //document.getElementById('st_tgl_mulai').value = r.tglMulai || '';
+            document.getElementById('st_tgl_mulai').value = formatDateToInput(r.tglMulai || '');
+            document.getElementById('st_tgl_selesai').value = formatDateToInput(r.tglSelesai || '');
+            hijriIsi('st_tgl_surat', r.hijri && r.hijri.tgl_surat);
+            hijriIsi('st_tgl_mulai', r.hijri && r.hijri.tgl_mulai);
+            hijriIsi('st_tgl_selesai', r.hijri && r.hijri.tgl_selesai);
+            document.getElementById('st_jam_mulai').value = r.jamMulai || '';
+            document.getElementById('st_jam_selesai').value = r.jamSelesai || '';
+            document.getElementById('st_zona').value = r.zona || 'WIB';
+            document.getElementById('st_penyelenggara').value = r.penyelenggara || '';
+            document.getElementById('st_tempat').value = r.tempat || '';
+            document.getElementById('st_peminta_email').value = r.pemintaEmail || '';
+            document.getElementById('st_bahasa').value = r.bahasa || 'ID';
+
+            const pmSel = document.getElementById('st_peminta_select');
+            let pmVal = '';
+            for (let i = 0; i < pmSel.options.length; i++) {
+                if (r.pemintaNama && pmSel.options[i].value.split('|')[0] === r.pemintaNama) {
+                    pmVal = pmSel.options[i].value;
+                    break;
+                }
+            }
+            $(pmSel).val(pmVal).trigger('change');
+
+            updatePesertaCounter_st();
+
+            // Set Pejabat
+            const pjSel = document.getElementById('st_pejabat_select');
+            let pjVal = '';
+            const pjTarget = (r.pejabatNik || '') + '|' + (r.pejabatNama || '') + '|' + (r.pejabatJabatan || '');
+            for (let i = 0; i < pjSel.options.length; i++) {
+                const optVal = pjSel.options[i].value;
+                if (optVal === pjTarget || (r.pejabatNik && optVal.startsWith(r.pejabatNik + '|'))) {
+                    pjVal = optVal;
+                    break;
+                }
+            }
+            $(pjSel).val(pjVal).trigger('change');
+
+
+            const ptSel = document.getElementById('st_selectPeserta');
+            const pesEmail = (r.pesertaEmail || '').split('|').map(x => x.trim().toLowerCase()).filter(Boolean);
+            const selectedVals = [];
+            for (let i = 0; i < ptSel.options.length; i++) {
+                const optEmail = ptSel.options[i].value.split('|')[0].trim().toLowerCase();
+                if (pesEmail.includes(optEmail)) selectedVals.push(ptSel.options[i].value);
+            }
+            $(ptSel).val(selectedVals).trigger('change');
+
+            const stPeranSel = document.getElementById('st_peran');
+            const stPeranLain = document.getElementById('st_peran_lain');
+
+            let peranFound = false;
+            for (let i = 0; i < stPeranSel.options.length; i++) {
+                if (stPeranSel.options[i].value === r.peran) {
+                    stPeranSel.value = r.peran;
+                    peranFound = true;
+                    break;
+                }
+            }
+            if (!peranFound && r.peran) {
+                stPeranSel.value = 'Lainnya';
+                stPeranLain.style.display = 'block';
+                stPeranLain.value = r.peran;
+            } else {
+                stPeranLain.style.display = 'none';
+                stPeranLain.value = '';
+            }
+
+            document.getElementById('btn-simpan-st').innerHTML = '<i class="bi bi-save me-2"></i>Update Surat Tugas';
+            switchMenu('st-input', document.querySelector('.sidebar .nav-link[onclick*="st-input"]'));
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        }
+
+        function resetFormSuratTugas() {
+            document.getElementById('formSuratTugas').reset();
+            document.getElementById('st_edit_id').value = '';
+            document.getElementById('st_zona').value = 'WIB';
+            $('#st_peminta_select').val('').trigger('change');
+            $('#st_selectPeserta').val(null).trigger('change');
+            updatePesertaCounter_st();
+            document.getElementById('st_peran_lain').style.display = 'none';
+            document.getElementById('st_peran_lain').required = false;
+            document.getElementById('btn-simpan-st').innerHTML = '<i class="bi bi-send-check me-2"></i>Simpan Surat Tugas';
+            $('#st_pejabat_select').val('').trigger('change');
+            document.getElementById('st_bahasa').value = 'ID';
+        }
+
+        function hapusSuratTugas(id) {
+            konfirmasiHapus({ jenis: 'Surat Tugas', nama: khNama('sti', id, 'judul') || id }).then(r => {
+                if (r.isConfirmed) {
+                    Swal.fire({
+                        title: 'Menghapus...',
+                        didOpen: () => Swal.showLoading()
+                    });
+                    srv.withSuccessHandler(function(res) {
+                        if (res.success) {
+                            Swal.fire('Dihapus!', res.message, 'success');
+                            loadTabelSuratTugasInput();
+                        } else Swal.fire('Gagal!', res.message, 'error');
+                    }).hapusDataSuratTugas(id);
+                }
+            });
+        }
+
+        function handleFormSuratTugas(e) {
+            e.preventDefault();
+            const editId = document.getElementById('st_edit_id').value;
+            const pesertaVals = $('#st_selectPeserta').val() || [];
+            if (pesertaVals.length === 0) return Swal.fire('Perhatian', 'Pilih minimal satu peserta!', 'warning');
+            const pesertaEmail = pesertaVals.map(v => v.split('|')[0]).join('|');
+            const pesertaNama = pesertaVals.map(v => v.split('|')[1]).join('|');
+            const pmVal = document.getElementById('st_peminta_select').value || '';
+            const pemintaNama = pmVal.includes('|') ? pmVal.split('|')[0] : '';
+            const pemintaEmailField = document.getElementById('st_peminta_email').value.trim();
+            const pesertaNik = pesertaVals.map(v => v.split('|')[2] || '-').join('|');
+            const pejabatVal = document.getElementById('st_pejabat_select').value;
+            const parts = pejabatVal ? pejabatVal.split('|') : ['', '', ''];
+            const pejabatNik = parts[0] || '';
+            const pejabatNama = parts[1] || '';
+            const pejabatJabatan = parts[2] || '';
+            let peranDitugaskan = document.getElementById('st_peran').value;
+            let bahasa = document.getElementById('st_bahasa').value; // Deklarasi di luar if
+            if (peranDitugaskan === 'Lainnya') {
+                peranDitugaskan = document.getElementById('st_peran_lain').value.trim();
+            }
+
+            const jamMulaiVal = document.getElementById('st_jam_mulai').value, jamSelesaiVal = document.getElementById('st_jam_selesai').value;
+            const tglMulaiVal = document.getElementById('st_tgl_mulai').value, tglSelesaiVal = document.getElementById('st_tgl_selesai').value;
+            if (!jamMulaiVal) return Swal.fire('Perhatian', 'Jam mulai tugas wajib diisi!', 'warning');
+            if (tglSelesaiVal && tglSelesaiVal < tglMulaiVal) return Swal.fire('Perhatian', 'Tanggal selesai tidak boleh sebelum tanggal mulai!', 'warning');
+            if (jamSelesaiVal && (!tglSelesaiVal || tglSelesaiVal === tglMulaiVal) && jamSelesaiVal <= jamMulaiVal) return Swal.fire('Perhatian', 'Jam selesai harus setelah jam mulai (untuk tugas satu hari)!', 'warning');
+            const payload = {
+                nomor: document.getElementById('st_nomor').value.trim(),
+                tglSurat: document.getElementById('st_tgl_surat').value,
+                hijri: hijriKumpul({ tgl_surat: 'st_tgl_surat', tgl_mulai: 'st_tgl_mulai', tgl_selesai: 'st_tgl_selesai' }),
+                judul: document.getElementById('st_judul').value.trim(),
+                tglMulai: document.getElementById('st_tgl_mulai').value,
+                tglSelesai: document.getElementById('st_tgl_selesai').value,
+                jamMulai: jamMulaiVal,
+                jamSelesai: jamSelesaiVal,
+                zona: document.getElementById('st_zona').value || 'WIB',
+                penyelenggara: document.getElementById('st_penyelenggara').value.trim(),
+                tempat: document.getElementById('st_tempat').value.trim(),
+                pemintaNama: pemintaNama,
+                pemintaEmail: pemintaEmailField,
+                pesertaNama: pesertaNama,
+                pesertaEmail: pesertaEmail,
+                pesertaNik: pesertaNik, // Data NIK baru
+                peran: peranDitugaskan, // Data Peran baru
+                pejabatNik: pejabatNik,
+                pejabatNama: pejabatNama,
+                pejabatJabatan: pejabatJabatan,
+                jumlahPeserta: pesertaVals.length,
+                bahasa: bahasa
+            };
+
+            const fileInput = document.getElementById('st_file_flyer');
+            const btn = document.getElementById('btn-simpan-st');
+            const finishSave = function(payloadFinal) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
+                if (editId) {
+                    srv.withSuccessHandler(function(res) {
+                        btn.disabled = false;
+                        if (res.success) {
+                            Swal.fire('Berhasil!', res.message, 'success');
+                            resetFormSuratTugas();
+                            loadTabelSuratTugasInput();
+                        } else {
+                            Swal.fire('Gagal!', res.message, 'error');
+                            btn.innerHTML = '<i class="bi bi-save me-2"></i>Update Surat Tugas';
+                        }
+                    }).updateDataSuratTugas(editId, payloadFinal);
+                } else {
+                    srv.withSuccessHandler(function(res) {
+                        btn.disabled = false;
+                        if (res.success) {
+                            Swal.fire('Berhasil!', res.message, 'success');
+                            resetFormSuratTugas();
+                            loadTabelSuratTugasInput();
+                        } else {
+                            Swal.fire('Gagal!', res.message, 'error');
+                            btn.innerHTML = '<i class="bi bi-send-check me-2"></i>Simpan Surat Tugas';
+                        }
+                    }).simpanDataSuratTugas(payloadFinal);
+                }
+            };
+
+            if (!editId && fileInput && fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    const base64 = ev.target.result.split(',')[1];
+                    payload.fileFlyer = {
+                        bytesBase64: base64,
+                        mimeType: file.type,
+                        name: file.name
+                    };
+                    finishSave(payload);
+                };
+                reader.readAsDataURL(file);
+            } else {
+                finishSave(payload);
+            }
+        }
+
+        // ══════════════════════════════════════
+        // SURAT TUGAS — GENERATE
+        // ══════════════════════════════════════
+        function loadTabelSuratTugasGenerate() {
+            document.getElementById('tabel-st-generate').innerHTML = skelBaris(6);
+            srv.swr.withSuccessHandler(function(list) {
+                _rawStg = list || [];
+                renderPage('stg');
+            }).getListSuratTugas();
+        }
+
+        function jenisTemplateLabel(j) {
+            if (j === '1_Orang') return '1 Orang';
+            if (j === '2_5_Orang') return '2–5 Orang';
+            if (j === 'Massal') return 'Massal';
+            return j || '-';
+        }
+
+        function renderTabelStGenerate(data) {
+            const tb = document.getElementById('tabel-st-generate');
+            tb.innerHTML = '';
+            if (!data || !data.length) {
+                tb.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Belum ada data.</td></tr>';
+                return;
+            }
+            data.forEach(r => {
+                let dStatus = '';
+                if (r.urlDocs) dStatus += `<div class="status-chip generated-l mb-1"><i class="bi bi-file-earmark-check"></i><a href="${safeUrl(r.urlDocs)}" target="_blank" style="color:inherit;text-decoration:none;">Docs ✓</a></div>`;
+                else dStatus += `<div class="status-chip belum-gen mb-1"><i class="bi bi-file-earmark-x"></i>Docs: Belum</div>`;
+                if (r.urlPdf) dStatus += `<div class="status-chip generated-h"><i class="bi bi-file-earmark-pdf"></i><a href="${safeUrl(r.urlPdf)}" target="_blank" style="color:inherit;text-decoration:none;">PDF ✓</a></div>`;
+                else dStatus += `<div class="status-chip belum-gen"><i class="bi bi-file-earmark-x"></i>PDF: Belum</div>`;
+                if (r.urlDocs || r.urlPdf) dStatus += r.versiDokumen === 'TTD'
+                    ? `<div class="mt-1"><span class="badge bg-success" style="font-size:.64rem;"><i class="bi bi-pen-fill me-1"></i>Bertanda tangan</span></div>`
+                    : `<div class="mt-1"><span class="badge bg-secondary bg-opacity-50 text-dark" style="font-size:.64rem;">Polos</span></div>`;
+
+                // Dropdown Bahasa
+                let bahasaOptions = `
+      <select class="form-select form-select-sm" id="stg_bahasa_${esc(r.id)}" title="Bahasa dokumen Surat Tugas" style="font-size:.72rem;width:100px;">
+        <option value="ID" ${esc(r.bahasa==='ID'?'selected':'')}>Indonesia</option>
+        <option value="EN" ${esc(r.bahasa==='EN'?'selected':'')}>English</option>
+      </select>
+    `;
+
+                // TAMBAHKAN: Checkbox untuk Sembunyikan Tabel 4
+                let hideTable4Checkbox = `
+  <div style="display:flex;flex-direction:column;align-items:center;" title="Centang untuk menghapus tabel &quot;Mengetahui&quot; pada dokumen">
+    <input type="checkbox" id="stg_hide_table4_${esc(r.id)}" style="transform:scale(1.2);">
+    <label for="stg_hide_table4_${esc(r.id)}" style="font-size:.6rem;margin-top:2px;">Delete<br>Mengetahui</label>
+  </div>
+` + (stBisaTtd() ? `
+  <div style="display:flex;flex-direction:column;align-items:center;margin-top:6px;" title="Centang untuk menyertakan gambar tanda tangan pejabat (hanya format PDF). Tanpa centang: surat polos.">
+    <input type="checkbox" id="stg_ttd_${esc(r.id)}" style="transform:scale(1.2);">
+    <label for="stg_ttd_${esc(r.id)}" style="font-size:.6rem;margin-top:2px;">Sertakan<br>TTD (PDF)</label>
+  </div>` : '');
+
+                tb.innerHTML += `<tr>
+      <td><span class="badge bg-light text-secondary border fw-semibold" style="font-size:.7rem;">${esc(r.id)}</span>${r.nomor?'<br><small class="text-info" style="font-size:.68rem;">'+esc(r.nomor)+'</small>':''}</td>
+      <td><div class="fw-semibold" style="font-size:.82rem;">${esc(r.judul)}</div>
+        <small class="text-muted"><i class="bi bi-calendar-range" style="font-size:.67rem;"></i> ${esc(rentangTugas(r))}</small><br>
+        <small class="text-muted"><i class="bi bi-people" style="font-size:.67rem;"></i> ${esc(r.jumlahPeserta)} peserta</small></td>
+      <td class="text-center"><span class="badge text-dark" style="font-size:.72rem; background-color:#ea8af2;">${esc(jenisTemplateLabel(r.jenisTemplate))}</span></td>
+      <td class="text-center">${bahasaOptions}</td>
+      <td class="text-center">${hideTable4Checkbox}</td>   <!-- ← DITAMBAHKAN -->
+      <td class="text-center"><div class="d-flex gap-1 justify-content-center align-items-center">
+        <button class="btn btn-xs btn-outline-danger gen-ico" onclick="eksekusiGenerateST(${jsArg(r.id)}, 'pdf')" title="Generate Surat Tugas sebagai PDF" aria-label="Generate Surat Tugas sebagai PDF"><i class="bi bi-file-earmark-pdf"></i></button>
+        <button class="btn btn-xs btn-outline-primary gen-ico" onclick="eksekusiGenerateST(${jsArg(r.id)}, 'docs')" title="Generate Surat Tugas sebagai Word (Google Docs)" aria-label="Generate Surat Tugas sebagai Word"><i class="bi bi-file-earmark-word"></i></button>
+      </div></td>
+      <td class="text-center">${dStatus}</td>
+      <td class="text-center">${badgeStatusST(r.statusPenugasan)}</td>
+    </tr>`;
+            });
+        }
+
+        function htmlHasilGenerateST(res) {
+            const baris = (ik, lb, v) => v ? `<tr><td class="text-muted pe-2" style="white-space:nowrap;"><i class="bi ${ik} me-1"></i>${esc(lb)}</td><td class="fw-semibold" style="word-break:break-all;">${esc(v)}</td></tr>` : '';
+            return `<div class="mb-2">${esc(res.message || '')}</div><table class="text-start mx-auto" style="font-size:.8rem;max-width:100%;">`
+                + baris('bi-hash', 'ID Surat Tugas', res.idSurat) + baris('bi-card-text', 'Nomor Surat', res.nomorSurat)
+                + baris(res.jenisDok === 'PDF' ? 'bi-file-earmark-pdf' : 'bi-file-earmark-word', 'Jenis Dokumen', res.jenisDok)
+                + baris('bi-file-earmark', 'Nama Berkas', res.namaDok) + baris('bi-fingerprint', 'ID Dokumen (Drive)', res.idDok) + `</table>`;
+        }
+
+        // ---------- Laporan penugasan yang dikirim peserta lewat form ----------
+        function lihatLaporanST(id) {
+            Swal.fire({ title: 'Memuat laporan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            srv.withSuccessHandler(function(res) {
+                if (!res || !res.success) return Swal.fire('Gagal', (res && res.message) || 'Tidak dapat memuat laporan.', 'error');
+                const list = res.data || [];
+                if (!list.length) return Swal.fire('Info', 'Belum ada laporan yang dikirim lewat form.', 'info');
+                const tautan = (arr, ikon, label) => (arr || []).map((x, i) => '<a href="' + safeUrl(x.u) + '" target="_blank" rel="noopener" class="badge bg-light text-dark border text-decoration-none me-1 mb-1"><i class="bi ' + ikon + ' me-1"></i>' + esc(label + ' ' + (i + 1)) + '</a>').join('');
+                const html = list.map(l => '<div class="border rounded p-2 mb-2 text-start">' +
+                    '<div class="d-flex justify-content-between gap-2 flex-wrap"><b style="font-size:.84rem;">' + esc(l.nama) + '</b>' +
+                    '<span class="badge ' + (l.jenis === 'Bersama' ? 'bg-primary' : 'bg-secondary') + '">' + (l.jenis === 'Bersama' ? 'Laporan bersama' : 'Tambahan pribadi') + '</span></div>' +
+                    '<small class="text-muted">' + esc(l.email) + ' · ' + esc(l.waktu) + '</small>' +
+                    (l.deskripsi ? '<div class="mt-1" style="font-size:.82rem;white-space:pre-wrap;word-break:break-word;">' + esc(l.deskripsi) + '</div>' : '') +
+                    '<div class="mt-1">' + tautan(l.foto, 'bi-image', 'Foto') + tautan(l.dokumen, 'bi-file-earmark-text', 'Dokumen') + '</div></div>').join('');
+                Swal.fire({ title: 'Laporan penugasan ' + id, html: '<div style="max-height:60vh;overflow-y:auto;">' + html + '</div>', width: 640, confirmButtonText: 'Tutup' });
+            }).withFailureHandler(function(e) { Swal.fire('Gagal', (e && e.message) || 'Tidak dapat memuat laporan.', 'error'); }).getLaporanST(id);
+        }
+
+        function stBisaTtd() {
+            return !!currentUser && (isAdminRole(currentUser.role) || String(currentUser.menuAccess || '').split(',').map(x => x.trim()).indexOf('st-ttd') !== -1);
+        }
+
+        // Konfirmasi bila hasil generate mengubah versi (TTD <-> polos) atau memuat tanda tangan
+        function stKonfirmasiVersi(id, format, denganTtd) {
+            const r = (_rawStg || []).find(x => x.id === id) || {};
+            const versiBaru = denganTtd ? 'TTD' : 'Polos', ada = !!(r.urlDocs || r.urlPdf);
+            const lain = format === 'pdf' ? r.urlDocs : r.urlPdf;
+            const bahasaEl = document.getElementById('stg_bahasa_' + id), hideEl = document.getElementById('stg_hide_table4_' + id);
+            const catatan = [];
+            if (denganTtd) catatan.push('Dokumen akan memuat <b>gambar tanda tangan</b> pejabat' + (r.pejabatNama ? ' (' + esc(r.pejabatNama) + ')' : '') + '.');
+            if (ada && lain && (r.versiDokumen || 'Polos') !== versiBaru) catatan.push('Versi dokumen berubah dari <b>' + esc(r.versiDokumen || 'Polos') + '</b> menjadi <b>' + esc(versiBaru) + '</b>, sehingga berkas ' + (format === 'pdf' ? 'Docs' : 'PDF') + ' versi lama akan dibuang (masuk tempat sampah Drive).');
+            return konfirmasiGenerate({
+                jenis: 'Surat Tugas', judul: r.judul || id, format: format,
+                rincian: [['ID', id], ['Bahasa', bahasaEl && bahasaEl.value === 'EN' ? 'English' : 'Indonesia'], ['Tabel "Mengetahui"', hideEl && hideEl.checked ? 'Dihapus dari dokumen' : 'Disertakan'], ['Versi', denganTtd ? 'Bertanda tangan' : 'Polos']],
+                catatan: catatan, ulang: format === 'pdf' ? !!r.urlPdf : !!r.urlDocs
+            });
+        }
+
+        function eksekusiGenerateST(id, format) {
+            const cbTtd = document.getElementById('stg_ttd_' + id);
+            const denganTtd = !!(cbTtd && cbTtd.checked);
+            if (denganTtd && format !== 'pdf') return Swal.fire('Perhatian', 'Versi bertanda tangan hanya tersedia dalam format PDF. Gunakan tombol PDF, atau hilangkan centang TTD untuk Docs polos.', 'warning');
+            stKonfirmasiVersi(id, format, denganTtd).then(function(lanjut) { if (lanjut) jalankanGenerateST(id, format, denganTtd); });
+        }
+
+        function jalankanGenerateST(id, format, denganTtd) {
+            let formatText = format === 'pdf' ? 'PDF' : 'Docs';
+
+            // Ambil nilai bahasa dan checkbox
+            const bahasaEl = document.getElementById('stg_bahasa_' + id);
+            const bahasa = bahasaEl ? bahasaEl.value : 'ID';
+            const hideTable4 = document.getElementById('stg_hide_table4_' + id).checked;
+
+            Swal.fire({
+                title: 'Memproses...',
+                html: `Merakit dokumen Surat Tugas (${formatText}) dari template.<br>Mohon tunggu beberapa detik.`,
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            srv
+                .withSuccessHandler(function(res) {
+                    if (res.success) {
+                        Swal.fire({
+                            title: 'Berhasil!',
+                            html: htmlHasilGenerateST(res),
+                            icon: 'success',
+                            confirmButtonText: `Buka ${formatText}`,
+                            showCancelButton: true,
+                            cancelButtonText: 'Tutup'
+                        }).then(r => {
+                            if (r.isConfirmed) {
+                                if (format === 'pdf' && res.urlPdf) window.open(res.urlPdf, '_blank');
+                                else if (format === 'docs' && res.urlDocs) window.open(res.urlDocs, '_blank');
+                            }
+                        });
+                        // Refresh semua tabel
+                        loadTabelSuratTugasGenerate();
+                        loadTabelSuratTugasInput();
+                        loadTabelSuratTugasMonitoring();
+                    } else {
+                        Swal.fire('Gagal!', res.message, 'error');
+                    }
+                })
+                .generateDokumenST(id, format, bahasa, hideTable4, denganTtd);
+        }
+
+        // ══════════════════════════════════════
+        // SURAT TUGAS — MONITORING
+        // ══════════════════════════════════════
+        function loadTabelSuratTugasMonitoring() {
+            loadInfoOtomasi('st');
+            document.getElementById('tabel-st-monitoring').innerHTML = skelBaris(6);
+            srv.swr.withSuccessHandler(function(list) {
+                _rawStm = list || [];
+                renderPage('stm');
+            }).getListSuratTugas();
+        }
+
+        function renderTabelStMonitoring(data) {
+            const tb = document.getElementById('tabel-st-monitoring');
+            tb.innerHTML = '';
+            if (!data || !data.length) {
+                tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Belum ada data.</td></tr>';
+                return;
+            }
+            data.forEach(r => {
+                let eStatus = r.statusEmail && r.statusEmail !== 'Belum Dikirim' ?
+                    `<div class="status-chip email-sent mb-1"><i class="bi bi-envelope-check"></i>${esc(r.statusEmail)}</div>` :
+                    `<div class="status-chip email-none mb-1"><i class="bi bi-envelope-slash"></i>Belum Dikirim</div>`;
+                let rStatus = r.statusReminder && r.statusReminder !== 'Belum' ?
+                    `<div class="status-chip email-sent"><i class="bi bi-bell-fill"></i>${esc(r.statusReminder)}</div>` :
+                    `<div class="status-chip email-none"><i class="bi bi-bell-slash"></i>Reminder: Belum</div>`;
+
+                tb.innerHTML += `<tr>
+      <td><span class="badge bg-light text-secondary border fw-semibold" style="font-size:.7rem;">${esc(r.id)}</span>${r.nomor?'<br><small class="text-info" style="font-size:.68rem;">'+esc(r.nomor)+'</small>':''}</td>
+      <td><div class="fw-semibold" style="font-size:.82rem;">${esc(r.judul)}</div>
+        <small class="text-muted"><i class="bi bi-calendar-range" style="font-size:.67rem;"></i> ${esc(rentangTugas(r))}</small></td>
+      <td>${r.pemintaNama ? '<div class="fw-semibold mb-1" style="font-size:.76rem;"><i class="bi bi-person me-1 text-muted"></i>' + esc(r.pemintaNama) + '</div>' : ''}<input type="email" class="form-control form-control-sm" id="st_email_target_${esc(r.id)}" value="${esc(r.pemintaEmail||'')}" style="font-size:.78rem;">${(r.urlDocs || r.urlPdf) ? '<div class="mt-1"><span class="badge ' + (r.versiDokumen === 'TTD' ? 'bg-success' : 'bg-secondary bg-opacity-50 text-dark') + '" style="font-size:.62rem;">Berkas: ' + (r.versiDokumen === 'TTD' ? 'bertanda tangan' : 'polos') + '</span></div>' : ''}</td>
+      <td class="text-center">
+        <button class="btn btn-sm btn-outline-primary mb-1" onclick="kirimEmailST(${jsArg(r.id)})" style="font-size:.7rem;width:100%;"><i class="bi bi-send me-1"></i>Kirim Berkas</button><br>
+        <button class="btn btn-sm btn-outline-warning" 
+  onclick="kirimPengingatST(${jsArg(r.id)})" 
+  style="font-size:.7rem;width:100%;">
+  <i class="bi bi-bell me-1"></i>Ingatkan Pst
+</button>
+      </td>
+      <td class="text-center" style="background:#f8f9fa;">
+        ${r.urlBukti ? `<a href="${safeUrl(r.urlBukti)}" target="_blank" class="badge bg-success text-decoration-none mb-1 d-block"><i class="bi bi-check-circle"></i> Bukti Terunggah</a>` : `<button class="btn btn-sm btn-success mb-1" onclick="promptUploadBukti(${jsArg(r.id)})" style="font-size:.7rem;color:#f0f1f5;"><i class="bi bi-cloud-upload me-1"></i>Unggah Bukti</button>`}
+        <button class="btn btn-sm btn-danger" onclick="kirimPengingatLaporan(${jsArg(r.id)})" style="font-size:.7rem;color:#f0f1f5;"><i class="bi bi-envelope me-1"></i>Tagih Laporan</button>
+        ${r.laporanJumlah > 0 ? `<button class="btn btn-sm btn-outline-success mt-1" onclick="lihatLaporanST(${jsArg(r.id)})" style="font-size:.7rem;"><i class="bi bi-journal-text me-1"></i>${esc(r.laporanJumlah)} laporan masuk</button>` : ''}
+        ${r.tagihJumlah > 0 ? '<div class="text-muted" style="font-size:.64rem;margin-top:2px;">Ditagih ' + esc(r.tagihJumlah) + '× · terakhir ' + esc(String(r.tagihTerakhir || '').slice(0, 10)) + '</div>' : ''}
+      </td>
+      <td class="text-center";>${badgeStatusST(r.statusPenugasan)}</td>
+    </tr>`;
+            });
+        }
+
+        function kirimEmailST(id) {
+            const email = document.getElementById('st_email_target_' + id)?.value?.trim() || '';
+            if (!email || !email.includes('@')) return Swal.fire('Perhatian', 'Masukkan email tujuan yang valid!', 'warning');
+            Swal.fire({
+                title: 'Mengirim Email...',
+                html: 'Mengirim Surat Tugas ke <strong>' + esc(email) + '</strong>',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+            srv.withSuccessHandler(function(res) {
+                if (res.success) {
+                    Swal.fire('Terkirim!', res.message, 'success');
+                    loadTabelSuratTugasMonitoring();
+                } else Swal.fire('Gagal!', res.message, 'error');
+            }).kirimEmailSuratTugas(id, email);
+        }
+
+        function kirimPengingatST(id) {
+            Swal.fire({
+                title: 'Kirim Pengingat?',
+                text: 'Pengingat akan dikirim ke seluruh email peserta yang ditugaskan.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Kirim',
+                cancelButtonText: 'Batal'
+            }).then(r => {
+                if (r.isConfirmed) {
+                    Swal.fire({
+                        title: 'Mengirim Pengingat...',
+                        allowOutsideClick: false,
+                        didOpen: () => Swal.showLoading()
+                    });
+                    srv.withSuccessHandler(function(res) {
+                        if (res.success) {
+                            Swal.fire('Terkirim!', res.message, 'success');
+                            loadTabelSuratTugasMonitoring();
+                        } else Swal.fire('Gagal!', res.message, 'error');
+                    }).kirimPengingatSuratTugas(id);
+                }
+            });
+        }
+
+</script>

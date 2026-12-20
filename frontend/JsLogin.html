@@ -1,0 +1,217 @@
+<script>
+    // ══════════════════════════════════════════════
+    // HALAMAN LOGIN: tampilan, pendaftaran akun (verifikasi email), lupa password
+    // ══════════════════════════════════════════════
+    var LG_VIEWS = ['login', 'daftar', 'verif', 'lupa', 'reset'];
+    var _lgPayloadDaftar = null, _lgEmailReset = '', _lgWaktuMulai = 0, _lgCooldownTimer = null, _lgLogoDefault = '';
+
+    function lgEl(id) { return document.getElementById(id); }
+
+    function lgTampil(v) {
+        LG_VIEWS.forEach(function (x) { var el = lgEl('lgv_' + x); if (el) el.hidden = (x !== v); });
+        if (v === 'daftar') { _lgWaktuMulai = Date.now(); lgMuatProdi(); }
+        if (v === 'login') { _lgPayloadDaftar = null; lgHentikanCooldown(); }
+        var first = lgEl('lgv_' + v) && lgEl('lgv_' + v).querySelector('input:not([type=hidden]):not([tabindex="-1"])');
+        if (first) setTimeout(function () { try { first.focus(); } catch (e) {} }, 60);
+    }
+    var _lgProdiSiap = false;
+    function lgMuatProdi() {
+        if (_lgProdiSiap) return; _lgProdiSiap = true;
+        try {
+            srv.withSuccessHandler(function (r) {
+                var l = (r && r.prodi) || [], s = lgEl('reg_prodi'); if (!s || !l.length) { _lgProdiSiap = !!l.length; return; }
+                s.innerHTML = '<option value="">Pilih program studi</option>' + l.map(function (p) { return '<option value="' + String(p.id).replace(/"/g, '&quot;') + '">' + String(p.nama).replace(/</g, '&lt;') + '</option>'; }).join('');
+                lgEl('reg_prodi_wrap').hidden = false;
+            }).withFailureHandler(function () { _lgProdiSiap = false; }).getProdiPublik();
+        } catch (e) { _lgProdiSiap = false; }
+    }
+    function lgToggleSandi(btn) {
+        var inp = btn.parentNode.querySelector('input');
+        var tampil = inp.type === 'password';
+        inp.type = tampil ? 'text' : 'password';
+        btn.classList.toggle('bi-eye', !tampil);
+        btn.classList.toggle('bi-eye-slash', tampil);
+        btn.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
+    }
+    function lgKekuatan(v, idMeter) {
+        var m = lgEl(idMeter || 'reg_meter'); if (!m) return;
+        v = String(v || '');
+        var skor = 0;
+        if (v.length >= 8) skor++;
+        if (/[A-Za-z]/.test(v) && /[0-9]/.test(v)) skor++;
+        if (/[a-z]/.test(v) && /[A-Z]/.test(v)) skor++;
+        if (/[^A-Za-z0-9]/.test(v) || v.length >= 12) skor++;
+        var bar = m.firstElementChild;
+        bar.style.width = (v ? Math.max(skor, 1) * 25 : 0) + '%';
+        bar.style.background = ['#e53e3e', '#e53e3e', '#ed8936', '#38a169', '#2f855a'][skor] || '#e53e3e';
+    }
+    function lgBusy(id, aktif, teks, normal) {
+        var b = lgEl(id); if (!b) return;
+        b.disabled = !!aktif;
+        b.innerHTML = aktif ? '<span class="spinner-border spinner-border-sm me-2"></span>' + teks : normal;
+    }
+    function lgSandiKuat(p) { return p.length >= 8 && p.length <= 200 && /[A-Za-z]/.test(p) && /[0-9]/.test(p); }
+    function lgEmailValid(e) { return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(e) && e.length <= 120; }
+
+    // ---------- jeda kirim ulang ----------
+    function lgMulaiCooldown(btnId, detik, teksNormal) {
+        lgHentikanCooldown();
+        var b = lgEl(btnId), sisa = detik;
+        if (!b) return;
+        b.disabled = true;
+        b.textContent = teksNormal + ' (' + sisa + ')';
+        _lgCooldownTimer = setInterval(function () {
+            sisa--;
+            if (sisa <= 0) { lgHentikanCooldown(); b.disabled = false; b.textContent = teksNormal; }
+            else b.textContent = teksNormal + ' (' + sisa + ')';
+        }, 1000);
+    }
+    function lgHentikanCooldown() { if (_lgCooldownTimer) { clearInterval(_lgCooldownTimer); _lgCooldownTimer = null; } }
+
+    // ---------- daftar ----------
+    function lgDaftar(e) {
+        if (e) e.preventDefault();
+        var p = {
+            nama: lgEl('reg_nama').value.trim(),
+            email: lgEl('reg_email').value.trim().toLowerCase(),
+            hp: lgEl('reg_hp').value.trim(),
+            prodi: lgEl('reg_prodi') ? lgEl('reg_prodi').value : '',
+            password: lgEl('reg_password').value,
+            jebakan: lgEl('reg_jebakan').value,
+            waktuIsi: Date.now() - _lgWaktuMulai
+        };
+        if (p.nama.length < 3) return Swal.fire('Perhatian', 'Nama lengkap wajib diisi (minimal 3 karakter).', 'warning');
+        if (!lgEmailValid(p.email)) return Swal.fire('Perhatian', 'Format email tidak valid.', 'warning');
+        if (!lgSandiKuat(p.password)) return Swal.fire('Perhatian', 'Password minimal 8 karakter dan mengandung huruf serta angka.', 'warning');
+        lgBusy('btn-daftar', true, 'Mengirim kode...', 'DAFTAR');
+        srv.withSuccessHandler(function (res) {
+            lgBusy('btn-daftar', false, '', 'DAFTAR');
+            if (res && res.success) {
+                _lgPayloadDaftar = p;
+                lgEl('verif_email_teks').textContent = p.email;
+                lgEl('verif_kode').value = '';
+                lgTampil('verif');
+                lgMulaiCooldown('btn-kirim-ulang', 60, 'Kirim ulang kode');
+            } else Swal.fire('Perhatian', (res && res.message) || 'Pendaftaran gagal.', 'warning');
+        }).withFailureHandler(function (err) {
+            lgBusy('btn-daftar', false, '', 'DAFTAR');
+            Swal.fire('Error Server', (err && err.message) || err, 'error');
+        }).daftarAkunBaru(p);
+    }
+    function lgKirimUlang() {
+        if (!_lgPayloadDaftar) return lgTampil('daftar');
+        var p = Object.assign({}, _lgPayloadDaftar, { waktuIsi: 99999, jebakan: '' });
+        lgEl('btn-kirim-ulang').disabled = true;
+        srv.withSuccessHandler(function (res) {
+            if (res && res.success) { Swal.fire({ icon: 'success', title: 'Kode dikirim ulang', timer: 1800, showConfirmButton: false }); lgMulaiCooldown('btn-kirim-ulang', 60, 'Kirim ulang kode'); }
+            else { Swal.fire('Perhatian', (res && res.message) || 'Gagal mengirim ulang.', 'warning'); lgEl('btn-kirim-ulang').disabled = false; }
+        }).withFailureHandler(function (err) { lgEl('btn-kirim-ulang').disabled = false; Swal.fire('Error Server', (err && err.message) || err, 'error'); }).daftarAkunBaru(p);
+    }
+    function lgVerifikasi(e) {
+        if (e) e.preventDefault();
+        if (!_lgPayloadDaftar) return lgTampil('daftar');
+        var kode = lgEl('verif_kode').value.replace(/\D/g, '');
+        if (kode.length !== 6) return Swal.fire('Perhatian', 'Kode verifikasi harus 6 digit.', 'warning');
+        lgBusy('btn-verif', true, 'Memeriksa...', 'VERIFIKASI');
+        srv.withSuccessHandler(function (res) {
+            lgBusy('btn-verif', false, '', 'VERIFIKASI');
+            if (res && res.success) {
+                var em = _lgPayloadDaftar.email;
+                lgEl('formDaftar').reset(); lgKekuatan('');
+                lgTampil('login');
+                lgEl('login_email').value = em;
+                Swal.fire({ icon: 'success', title: 'Email terverifikasi', text: res.message });
+            } else Swal.fire('Perhatian', (res && res.message) || 'Verifikasi gagal.', 'warning');
+        }).withFailureHandler(function (err) {
+            lgBusy('btn-verif', false, '', 'VERIFIKASI');
+            Swal.fire('Error Server', (err && err.message) || err, 'error');
+        }).verifikasiEmailAkun(_lgPayloadDaftar.email, kode);
+    }
+
+    // ---------- lupa password ----------
+    function lgLupa(e) {
+        if (e) e.preventDefault();
+        var em = lgEl('lupa_email').value.trim().toLowerCase();
+        if (!lgEmailValid(em)) return Swal.fire('Perhatian', 'Format email tidak valid.', 'warning');
+        lgBusy('btn-lupa', true, 'Mengirim...', 'KIRIM KODE');
+        srv.withSuccessHandler(function (res) {
+            lgBusy('btn-lupa', false, '', 'KIRIM KODE');
+            if (res && res.success) {
+                _lgEmailReset = em;
+                lgEl('reset_email_teks').textContent = em;
+                lgEl('reset_kode').value = ''; lgEl('reset_password').value = ''; lgKekuatan('', 'reset_meter');
+                lgTampil('reset');
+                Swal.fire({ icon: 'info', title: 'Cek email Anda', text: res.message });
+            } else Swal.fire('Perhatian', (res && res.message) || 'Gagal mengirim kode.', 'warning');
+        }).withFailureHandler(function (err) {
+            lgBusy('btn-lupa', false, '', 'KIRIM KODE');
+            Swal.fire('Error Server', (err && err.message) || err, 'error');
+        }).mintaResetPassword(em);
+    }
+    function lgReset(e) {
+        if (e) e.preventDefault();
+        var kode = lgEl('reset_kode').value.replace(/\D/g, ''), pw = lgEl('reset_password').value;
+        if (kode.length !== 6) return Swal.fire('Perhatian', 'Kode harus 6 digit.', 'warning');
+        if (!lgSandiKuat(pw)) return Swal.fire('Perhatian', 'Password minimal 8 karakter dan mengandung huruf serta angka.', 'warning');
+        lgBusy('btn-reset', true, 'Menyimpan...', 'UBAH PASSWORD');
+        srv.withSuccessHandler(function (res) {
+            lgBusy('btn-reset', false, '', 'UBAH PASSWORD');
+            if (res && res.success) {
+                var em = _lgEmailReset;
+                lgEl('formReset').reset(); lgEl('formLupa').reset();
+                lgTampil('login');
+                lgEl('login_email').value = em; lgEl('login_password').value = '';
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message });
+            } else Swal.fire('Perhatian', (res && res.message) || 'Gagal mengubah password.', 'warning');
+        }).withFailureHandler(function (err) {
+            lgBusy('btn-reset', false, '', 'UBAH PASSWORD');
+            Swal.fire('Error Server', (err && err.message) || err, 'error');
+        }).resetPasswordDenganKode(_lgEmailReset, kode, pw);
+    }
+
+    // ---------- branding (diatur di Pengaturan) ----------
+    function lgTerapkanBranding(b) {
+        if (!b) return;
+        if (b.judul) { lgEl('lg_judul').textContent = b.judul; document.title = b.judul + ' - Login'; }
+        if (b.tagline) lgEl('lg_tagline').textContent = b.tagline;
+        if (b.sambutan) lgEl('lg_sambutan').textContent = b.sambutan;
+        var wrap = lgEl('lg_logo_wrap');
+        if (b.logo && /^https:\/\//i.test(b.logo)) {
+            var img = new Image();
+            img.alt = b.judul || '';
+            img.onload = function () { wrap.innerHTML = ''; wrap.appendChild(img); };
+            img.onerror = function () { wrap.innerHTML = _lgLogoDefault; };
+            img.src = b.logo;
+        } else if (_lgLogoDefault) wrap.innerHTML = _lgLogoDefault;
+        lgEl('login-container').classList.toggle('tanpa-daftar', b.daftarAktif === false);
+        // tampilan di dalam aplikasi: nama, sub judul, catatan login, header & footer
+        ['app_judul', 'app_judul_m'].forEach(function (id) { var e = lgEl(id); if (e) e.textContent = b.judul || 'SIMRAPAT'; });
+        var sj = lgEl('app_subjudul'); if (sj) { sj.textContent = b.tagline || ''; sj.hidden = !b.tagline; }
+        var kt = lgEl('lg_keterangan'); if (kt) { kt.textContent = b.keterangan || ''; kt.hidden = !b.keterangan; }
+        if (typeof navLabelAtur === 'function') navLabelAtur(b);
+        var hd = lgEl('app_header_teks'); if (hd) { hd.textContent = b.header || ''; hd.hidden = !b.header; }
+        var ft = lgEl('app_footer_teks');
+        if (ft) { if (_lgFooterDefault === null) _lgFooterDefault = ft.innerHTML; if (b.footer) ft.textContent = String(b.footer).replace(/\{tahun\}/gi, new Date().getFullYear()); else ft.innerHTML = _lgFooterDefault; }
+    }
+    var _lgFooterDefault = null;
+    function lgSegarkanBranding() {   // setelah admin menyimpan Pengaturan
+        srv.withSuccessHandler(function (res) {
+            if (!res || !res.success) return;
+            lgTerapkanBranding(res);
+            try { localStorage.setItem('simrapat_brand', JSON.stringify(res)); } catch (e) {}
+        }).withFailureHandler(function () {}).getBrandingLogin();
+    }
+    function lgMuatBranding() {
+        _lgLogoDefault = lgEl('lg_logo_wrap').innerHTML;
+        try { var c = JSON.parse(localStorage.getItem('simrapat_brand') || 'null'); if (c) lgTerapkanBranding(c); } catch (e) {}
+        srv.withSuccessHandler(function (res) {
+            if (!res || !res.success) return;
+            lgTerapkanBranding(res);
+            try { localStorage.setItem('simrapat_brand', JSON.stringify(res)); } catch (e) {}
+        }).withFailureHandler(function () {}).getBrandingLogin();
+    }
+    lgMuatBranding();
+
+    // tautan dari halaman depan: app/#daftar langsung membuka formulir Buat Akun
+    (function () { try { if (location.hash === '#daftar') setTimeout(function () { if (typeof lgTampil === 'function') lgTampil('daftar'); }, 0); } catch (e) {} })();
+</script>

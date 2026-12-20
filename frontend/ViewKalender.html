@@ -1,0 +1,51 @@
+                <div id="menu-kalender-reminder" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-bell text-warning me-2"></i>Pengingat Kalender Rapat</div>
+                            <div class="page-sub">Kirim undangan Google Calendar ke peserta rapat.</div>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="loadTabelKalender()"><i class="bi bi-arrow-clockwise me-1"></i>Segarkan</button>
+                    </div>
+                    <div id="info-otomasi-kal" class="alert alert-light border py-2 px-3 mb-2" style="font-size:.8rem;display:none;"></div>
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <input type="text" id="kal_search" class="form-control form-control-sm" placeholder="🔍 Cari nama agenda..." style="width:210px;" oninput="renderPage('kal')">
+                        <select id="kal_filter_status" class="form-select form-select-sm" style="width:155px;" onchange="renderPage('kal')">
+                            <option value="">Semua Status</option>
+                            <option value="terkirim">Terkirim</option>
+                            <option value="belum">Belum Dikirim</option>
+                            <option value="gagal">Gagal</option>
+                        </select>
+                    </div>
+                    <div class="custom-card p-0">
+                        <div class="table-wrap">
+                            <table class="simrapat-table" style="min-width:800px;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:115px;text-align:center;">ID Rapat</th>
+                                        <th style="width:260px;text-align:center;">Nama Agenda & Detail Waktu</th>
+                                        <th style="width:130px;text-align:center;">Pengundang</th>
+                                        <th style="width:130px;text-align:center;">Status Pengingat</th>
+                                        <th style="width:120px;text-align:center;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-kalender-reminder">
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-4">Memuat data...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="pagination-bar px-3">
+                            <div class="d-flex align-items-center gap-2"><span class="page-info" id="kal_page_info"></span></div>
+                            <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="kal_per_page" onchange="changePerPage('kal')">
+                                    <option value="10">10/hal</option>
+                                    <option value="20">20/hal</option>
+                                    <option value="50">50/hal</option>
+                                    <option value="100">100/hal</option>
+                                </select>
+                                <div class="page-btns" id="kal_page_btns"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+

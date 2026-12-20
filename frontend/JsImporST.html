@@ -1,0 +1,274 @@
+<script>
+        // ══════════════════════════════════════
+        // IMPORT PESERTA & GANDAKAN: Surat Tugas dan Surat Tugas Panitia
+        // ══════════════════════════════════════
+
+        // Pemilih sumber (daftar dengan pencarian). items: [{id, judul, info, jumlah}]
+        function imporPilihSumber(judul, items, onPilih) {
+            if (!items.length) return Swal.fire('Info', 'Belum ada data lain yang memiliki daftar peserta.', 'info');
+            Swal.fire({
+                title: judul, width: 640, showConfirmButton: false, showCancelButton: true, cancelButtonText: 'Tutup',
+                html: '<input type="text" id="imps_cari" class="form-control form-control-sm mb-2" placeholder="Cari ID, judul, atau tanggal...">' +
+                      '<div id="imps_list" style="max-height:340px;overflow-y:auto;text-align:left;"></div>',
+                didOpen: function() {
+                    const draw = function() {
+                        const q = document.getElementById('imps_cari').value.trim().toLowerCase();
+                        const hasil = items.filter(r => !q || (r.id + ' ' + r.judul + ' ' + r.info).toLowerCase().indexOf(q) !== -1);
+                        const box = document.getElementById('imps_list');
+                        if (!hasil.length) { box.innerHTML = '<div class="text-muted text-center py-3" style="font-size:.82rem;">Tidak ada yang cocok.</div>'; return; }
+                        box.innerHTML = hasil.slice(0, 60).map(r =>
+                            '<div class="border rounded p-2 mb-1 imps-row" style="cursor:pointer;" data-id="' + esc(r.id) + '"><div class="d-flex justify-content-between gap-2"><b style="font-size:.82rem;">' + esc(r.judul) + '</b>' +
+                            '<span class="badge bg-secondary bg-opacity-50 text-dark">' + esc(r.jumlah) + ' orang</span></div><small class="text-muted">' + esc(r.id) + ' · ' + esc(r.info) + '</small></div>').join('') +
+                            (hasil.length > 60 ? '<div class="text-muted text-center" style="font-size:.74rem;">Menampilkan 60 dari ' + hasil.length + '. Persempit pencarian.</div>' : '');
+                        box.querySelectorAll('.imps-row').forEach(function(el) { el.onclick = function() { onPilih(el.getAttribute('data-id')); }; });
+                    };
+                    document.getElementById('imps_cari').addEventListener('input', draw);
+                    draw();
+                    document.getElementById('imps_cari').focus();
+                }
+            });
+        }
+
+        // Pratinjau & konfirmasi. cfg: {judul, id, ada:[{v,nama,tugas}], hilang:[nama], sekarang, denganTugas, onKonfirm(pilihList, ganti, bawaTugas), onKembali()}
+        function imporPratinjau(cfg) {
+            let h = '<div class="text-start"><div class="mb-2" style="font-size:.84rem;"><b>' + esc(cfg.judul) + '</b> <span class="text-muted">(' + esc(cfg.id) + ')</span></div>';
+            if (!cfg.ada.length) h += '<div class="text-danger" style="font-size:.84rem;">Tidak ada orang yang cocok dengan database pegawai saat ini.</div>';
+            else {
+                h += '<div class="d-flex justify-content-between mb-1"><span class="text-muted" style="font-size:.78rem;">Centang yang diimpor</span><a href="javascript:void(0)" id="impp_semua" style="font-size:.78rem;">Pilih/lepas semua</a></div>' +
+                     '<div style="max-height:230px;overflow-y:auto;" class="border rounded p-2">' +
+                     cfg.ada.map((p, i) => '<div class="form-check"><input class="form-check-input impp-cb" type="checkbox" id="impp_cb_' + i + '" value="' + i + '" checked><label class="form-check-label" for="impp_cb_' + i + '" style="font-size:.82rem;">' + esc(p.nama) + (cfg.denganTugas && p.tugas ? ' <small class="text-muted">— ' + esc(p.tugas) + '</small>' : '') + '</label></div>').join('') + '</div>';
+            }
+            if (cfg.hilang.length) h += '<div class="text-warning mt-2" style="font-size:.76rem;"><i class="bi bi-exclamation-triangle"></i> ' + cfg.hilang.length + ' dilewati karena tidak ada di database pegawai: ' + cfg.hilang.map(esc).join(', ') + '</div>';
+            if (cfg.ada.length) {
+                h += '<div class="mt-3" style="font-size:.82rem;"><div class="form-check"><input class="form-check-input" type="radio" name="impp_mode" id="impp_tambah" checked><label class="form-check-label" for="impp_tambah">Tambahkan ke daftar saat ini (' + cfg.sekarang + ' terisi), tanpa duplikat</label></div>' +
+                     '<div class="form-check"><input class="form-check-input" type="radio" name="impp_mode" id="impp_ganti"><label class="form-check-label" for="impp_ganti">Ganti seluruh daftar</label></div>';
+                if (cfg.denganTugas) h += '<div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="impp_tugas" checked><label class="form-check-label" for="impp_tugas">Bawa juga tugas masing-masing</label></div>';
+                h += '</div>';
+            }
+            h += '</div>';
+            Swal.fire({
+                title: 'Pratinjau import', html: h, width: 580, showCancelButton: true, showConfirmButton: cfg.ada.length > 0, confirmButtonText: 'Import', cancelButtonText: 'Kembali',
+                didOpen: function() {
+                    const a = document.getElementById('impp_semua');
+                    if (a) a.onclick = function() { const cbs = document.querySelectorAll('.impp-cb'); const semua = Array.prototype.every.call(cbs, c => c.checked); cbs.forEach(c => { c.checked = !semua; }); };
+                },
+                preConfirm: function() {
+                    const idx = Array.prototype.filter.call(document.querySelectorAll('.impp-cb'), c => c.checked).map(c => parseInt(c.value, 10));
+                    if (!idx.length) { Swal.showValidationMessage('Pilih minimal satu.'); return false; }
+                    const t = document.getElementById('impp_tugas');
+                    return { pilih: idx.map(i => cfg.ada[i]), ganti: document.getElementById('impp_ganti').checked, bawaTugas: t ? t.checked : false };
+                }
+            }).then(function(res) {
+                if (res.dismiss === Swal.DismissReason.cancel) return cfg.onKembali && cfg.onKembali();
+                if (!res.isConfirmed || !res.value) return;
+                cfg.onKonfirm(res.value.pilih, res.value.ganti, res.value.bawaTugas);
+            });
+        }
+
+        function imporToast(teks) { Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: teks, timer: 2600, showConfirmButton: false }); }
+
+        // ---- helper bersama (juga dipakai Kelompok Peserta) ----
+        // Cocokkan daftar email ke opsi multi-select peserta. Mengembalikan {ada:[{v,nama}], hilang:[nama], sekarang}
+        function imporSiapkanSelect(selId, emails, namas) {
+            const dd = document.getElementById(selId), opsi = {};
+            for (let i = 0; i < dd.options.length; i++) opsi[dd.options[i].value.split('|')[0].trim().toLowerCase()] = dd.options[i].value;
+            const ada = [], hilang = [];
+            emails.forEach(function(em, i) {
+                em = String(em || '').trim();
+                if (!em) return;
+                const nm = (namas && namas[i]) || em, v = opsi[em.toLowerCase()];
+                if (v) { if (!ada.some(x => x.v === v)) ada.push({ v: v, nama: nm }); } else hilang.push(nm);
+            });
+            return { ada: ada, hilang: hilang, sekarang: ($('#' + selId).val() || []).length };
+        }
+        function imporTerapkanSelect(selId, pilih, ganti, perbaruiCounter) {
+            const lama = ganti ? [] : ($('#' + selId).val() || []);
+            const gabung = lama.slice();
+            pilih.forEach(p => { if (gabung.indexOf(p.v) === -1) gabung.push(p.v); });
+            $('#' + selId).val(gabung).trigger('change');
+            if (perbaruiCounter) perbaruiCounter();
+            imporToast((gabung.length - lama.length) + ' peserta diimpor, total ' + gabung.length);
+        }
+        function stpTerapkanPilihan(pilih, ganti, bawaTugas) {
+            const body = document.getElementById('stp_peserta_body');
+            if (ganti) { body.innerHTML = ''; stpPesertaCounter = 0; }
+            else Array.prototype.slice.call(body.children).forEach(function(tr) { const s = tr.querySelector('.stp-peserta-select'); if (s && !s.value) tr.remove(); });
+            const sudah = {};
+            Array.prototype.forEach.call(body.querySelectorAll('.stp-peserta-select'), s => { if (s.value) sudah[s.value] = s.closest('tr'); });
+            let tambah = 0, tugasDiisi = 0;
+            pilih.forEach(function(p) {
+                if (sudah[p.v]) {   // sudah ada: lengkapi tugas bila masih kosong
+                    if (bawaTugas && p.tugas && stpIsiTugasBaris(sudah[p.v], p.tugas)) tugasDiisi++;
+                    return;
+                }
+                tambahBarisPesertaSTP(p.nama, p.nik || '', bawaTugas ? (p.tugas || '') : '');
+                sudah[p.v] = body.lastElementChild; tambah++;
+            });
+            if (!body.children.length) tambahBarisPesertaSTP();
+            Array.prototype.forEach.call(body.children, (tr, idx) => { tr.children[0].textContent = idx + 1; });
+            imporToast(tambah + ' peserta diimpor' + (tugasDiisi ? ', ' + tugasDiisi + ' tugas dilengkapi' : '') + ', total ' + Object.keys(sudah).length);
+        }
+        // isi tugas pada baris yang tugasnya masih kosong; true bila terisi
+        function stpIsiTugasBaris(tr, str) {
+            const ts = tr.querySelector('.stp-tugas-select'); if (!ts || ($(ts).val() || []).length) return false;
+            const m = tr.id.match(/stp_row_(\d+)/), lain = m ? document.getElementById('stp_tugas_lain_' + m[1]) : null;
+            const matched = [], custom = [];
+            String(str).split(',').map(x => x.trim()).filter(Boolean).forEach(function(p) {
+                const f = STP_TUGAS_OPTIONS.find(o => o.toLowerCase() === p.toLowerCase());
+                if (f) matched.push(f); else custom.push(p);
+            });
+            if (custom.length && lain) { matched.push('__lain__'); lain.style.display = 'block'; lain.value = custom.join(', '); }
+            $(ts).val(matched).trigger('change');
+            return matched.length > 0;
+        }
+        function stpJumlahTerisi() {
+            return Array.prototype.filter.call(document.querySelectorAll('#stp_peserta_body .stp-peserta-select'), s => s.value).length;
+        }
+
+        // ---------- Surat Tugas: import peserta ----------
+        function bukaImporPesertaST() {
+            const dd = document.getElementById('st_selectPeserta');
+            if (!dd || dd.options.length === 0) return Swal.fire('Perhatian', 'Daftar pegawai belum selesai dimuat. Coba lagi sebentar lagi.', 'warning');
+            const editId = document.getElementById('st_edit_id').value;
+            const sumber = (_rawSti || []).filter(r => r.id !== editId && r.pesertaEmail && r.jumlahPeserta > 0)
+                .sort((a, b) => String(b.tglMulai || '').localeCompare(String(a.tglMulai || '')));
+            imporPilihSumber('Import peserta dari Surat Tugas', sumber.map(r => ({ id: r.id, judul: r.judul, jumlah: r.jumlahPeserta, info: (r.tglMulai || '-') + ' · ' + (r.statusPenugasan || '') })), imporPreviewST);
+        }
+
+        function imporPreviewST(id) {
+            const r = _rawSti.find(x => x.id === id);
+            if (!r) return;
+            const h = imporSiapkanSelect('st_selectPeserta', String(r.pesertaEmail || '').split('|'), String(r.pesertaNama || '').split('|').map(x => x.trim()));
+            imporPratinjau({
+                judul: r.judul, id: r.id, ada: h.ada, hilang: h.hilang, sekarang: h.sekarang, denganTugas: false,
+                onKembali: bukaImporPesertaST,
+                onKonfirm: function(pilih, ganti) { imporTerapkanSelect('st_selectPeserta', pilih, ganti, updatePesertaCounter_st); }
+            });
+        }
+
+        // ---------- Surat Tugas: gandakan ----------
+        function gandakanSuratTugas(id) {
+            const r = _rawSti.find(x => x.id === id);
+            if (!r) return Swal.fire('Error', 'Data tidak ditemukan', 'error');
+            editSuratTugas(id);
+            document.getElementById('st_edit_id').value = '';
+            document.getElementById('st_nomor').value = '';
+            document.getElementById('st_tgl_surat').value = '';
+            document.getElementById('st_tgl_mulai').value = '';
+            document.getElementById('st_tgl_selesai').value = '';
+            document.getElementById('btn-simpan-st').innerHTML = '<i class="bi bi-send-check me-2"></i>Simpan Surat Tugas';
+            Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Surat tugas digandakan dari ' + id, text: 'Isi tanggal dan nomor surat, ubah bagian lain bila perlu, lalu simpan.', timer: 5000, showConfirmButton: false });
+            const el = document.getElementById('st_tgl_mulai'); if (el) el.focus();
+        }
+
+        // ---------- Surat Tugas Panitia: import peserta (beserta tugas) ----------
+        function bukaImporPesertaSTP() {
+            const editId = document.getElementById('stp_edit_id').value;
+            const sumber = (_rawStp || []).filter(r => r.id !== editId && r.pesertaNama && r.jumlahPeserta > 0)
+                .sort((a, b) => String(b.tglMulai || '').localeCompare(String(a.tglMulai || '')));
+            imporPilihSumber('Import peserta dari Surat Tugas Panitia', sumber.map(r => ({ id: r.id, judul: r.judul, jumlah: r.jumlahPeserta, info: (r.tglMulai || '-') + ' · ' + (r.status || '') })), imporPreviewSTP);
+        }
+
+        function imporPreviewSTP(id) {
+            const r = _rawStp.find(x => x.id === id);
+            if (!r) return;
+            const namas = String(r.pesertaNama || '').split('|').map(x => x.trim());
+            const niks = String(r.pesertaNik || '').split('|').map(x => x.trim());
+            const tugass = String(r.pesertaTugas || '').split('|').map(x => x.trim());
+            const peta = {};
+            (typeof _daftarPegawai !== 'undefined' && _daftarPegawai ? _daftarPegawai : []).forEach(p => { peta[p.nama] = p; });
+            const ada = [], hilang = [];
+            namas.forEach(function(nm, i) {
+                if (!nm) return;
+                const p = peta[nm];
+                if (p) { if (!ada.some(x => x.v === nm)) ada.push({ v: nm, nama: nm, nik: p.nik || niks[i] || '', tugas: tugass[i] || '' }); } else hilang.push(nm);
+            });
+            imporPratinjau({
+                judul: r.judul, id: r.id, ada: ada, hilang: hilang, sekarang: stpJumlahTerisi(), denganTugas: true,
+                onKembali: bukaImporPesertaSTP,
+                onKonfirm: stpTerapkanPilihan
+            });
+        }
+
+
+        // ---------- Surat Tugas Panitia: isi dari rapat ----------
+        let _stpRapat = null;
+        function stpMuatRapat(cb) {
+            if (_stpRapat) return cb(_stpRapat);
+            Swal.fire({ title: 'Memuat daftar rapat…', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+            srv.withSuccessHandler(function(res) {
+                Swal.close();
+                if (!res || !res.success) return Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat memuat rapat.', 'error');
+                _stpRapat = res.daftar || []; cb(_stpRapat);
+            }).withFailureHandler(function(err) { Swal.close(); defaultServerFailure(err); }).getRapatUntukStp();
+        }
+        // mode: 'lengkap' (judul, tanggal, tempat, peserta) atau 'peserta' (hanya peserta)
+        function bukaDariRapatSTP(mode) {
+            stpMuatRapat(function(daftar) {
+                const sumber = daftar.filter(r => mode !== 'peserta' || r.jumlah > 0);
+                if (!sumber.length) return Swal.fire('Info', 'Belum ada rapat yang memiliki daftar peserta.', 'info');
+                imporPilihSumber(mode === 'peserta' ? 'Import peserta dari rapat' : 'Isi dari rapat',
+                    sumber.map(r => ({ id: r.id, judul: r.nama, jumlah: r.jumlah, info: r.waktu + ' · ' + r.status })), function(id) { stpPreviewRapat(id, mode); });
+            });
+        }
+        function stpPesertaDariRapat(r) {
+            const peta = {}, petaNama = {};
+            (typeof _daftarPegawai !== 'undefined' && _daftarPegawai ? _daftarPegawai : []).forEach(p => { if (p.email) peta[p.email.toLowerCase()] = p; petaNama[String(p.nama).toLowerCase()] = p; });
+            const ada = [], hilang = [];
+            r.pesertaNama.forEach(function(nm, i) {
+                const em = String(r.pesertaEmail[i] || '').toLowerCase();
+                const p = (em && peta[em]) || petaNama[String(nm || '').toLowerCase()];
+                if (p) { if (!ada.some(x => x.v === p.nama)) ada.push({ v: p.nama, nama: p.nama, nik: p.nik || '', tugas: '' }); }
+                else if (nm) hilang.push(nm);
+            });
+            return { ada: ada, hilang: hilang };
+        }
+        function stpPreviewRapat(id, mode) {
+            const r = (_stpRapat || []).find(x => x.id === id); if (!r) return;
+            const h = stpPesertaDariRapat(r), kembali = function() { bukaDariRapatSTP(mode); };
+            if (mode === 'peserta') {
+                return imporPratinjau({ judul: r.nama, id: r.id, ada: h.ada, hilang: h.hilang, sekarang: stpJumlahTerisi(), denganTugas: false, onKembali: kembali, onKonfirm: stpTerapkanPilihan });
+            }
+            const sekarang = stpJumlahTerisi();
+            const cb = (k, teks, aktif) => '<div class="form-check"><input class="form-check-input" type="checkbox" id="dr_' + k + '"' + (aktif ? ' checked' : ' disabled') + '><label class="form-check-label" for="dr_' + k + '">' + teks + '</label></div>';
+            Swal.fire({
+                title: 'Isi dari rapat', width: 560, showCancelButton: true, confirmButtonText: 'Terapkan', cancelButtonText: 'Kembali',
+                html: '<div class="text-start" style="font-size:.86rem;"><div class="mb-2"><b>' + esc(r.nama) + '</b> <span class="text-muted">(' + esc(r.id) + ')</span><br><small class="text-muted">' + esc(r.waktu) + (r.lokasi ? ' · ' + esc(r.lokasi) : '') + '</small></div>' +
+                    '<div class="text-muted mb-1" style="font-size:.78rem;">Yang disalin ke formulir:</div>' +
+                    cb('judul', 'Judul penugasan: ' + esc(r.nama), !!r.nama) + cb('tgl', 'Tanggal mulai dan selesai: ' + esc(r.tgl ? String(r.waktu).split(',')[0] : '-'), !!r.tgl) + cb('tempat', 'Tempat: ' + esc(r.lokasi || '-'), !!r.lokasi) +
+                    cb('peserta', 'Peserta: ' + h.ada.length + ' orang cocok dengan database pegawai', h.ada.length > 0) +
+                    (h.hilang.length ? '<div class="text-warning mt-1" style="font-size:.76rem;"><i class="bi bi-exclamation-triangle"></i> ' + h.hilang.length + ' dilewati karena tidak ada di database pegawai: ' + esc(h.hilang.slice(0, 5).join(', ')) + (h.hilang.length > 5 ? ', dll.' : '') + '</div>' : '') +
+                    (sekarang > 0 ? '<div class="mt-2"><div class="form-check"><input class="form-check-input" type="radio" name="dr_mode" id="dr_tambah" checked><label class="form-check-label" for="dr_tambah">Tambahkan ke ' + sekarang + ' peserta yang sudah ada</label></div><div class="form-check"><input class="form-check-input" type="radio" name="dr_mode" id="dr_ganti"><label class="form-check-label" for="dr_ganti">Ganti seluruh daftar peserta</label></div></div>' : '') +
+                    '<div class="text-muted mt-2" style="font-size:.76rem;">Nomor surat, tanggal surat, pejabat, dan tugas peserta tidak diubah.</div></div>',
+                preConfirm: function() {
+                    const on = k => { const e = document.getElementById('dr_' + k); return !!(e && e.checked && !e.disabled); };
+                    if (!on('judul') && !on('tgl') && !on('tempat') && !on('peserta')) { Swal.showValidationMessage('Centang minimal satu bagian.'); return false; }
+                    const g = document.getElementById('dr_ganti');
+                    return { judul: on('judul'), tgl: on('tgl'), tempat: on('tempat'), peserta: on('peserta'), ganti: !!(g && g.checked) };
+                }
+            }).then(function(res) {
+                if (res.dismiss === Swal.DismissReason.cancel) return kembali();
+                if (!res.isConfirmed || !res.value) return;
+                const v = res.value;
+                if (v.judul) document.getElementById('stp_judul').value = r.nama;
+                if (v.tgl) { ['stp_tgl_mulai', 'stp_tgl_selesai'].forEach(function(i) { const e = document.getElementById(i); e.value = r.tgl; e.dispatchEvent(new Event('change', { bubbles: true })); e.dispatchEvent(new Event('input', { bubbles: true })); }); }
+                if (v.tempat) document.getElementById('stp_tempat').value = r.lokasi;
+                if (v.peserta) stpTerapkanPilihan(h.ada, v.ganti, false);
+                else imporToast('Data rapat disalin ke formulir');
+            });
+        }
+        // ---------- Surat Tugas Panitia: gandakan ----------
+        function gandakanStp(id) {
+            const r = _rawStp.find(x => x.id === id);
+            if (!r) return Swal.fire('Error', 'Data tidak ditemukan', 'error');
+            editStp(id);
+            document.getElementById('stp_edit_id').value = '';
+            document.getElementById('stp_nomor').value = '';
+            document.getElementById('stp_tgl_surat').value = '';
+            document.getElementById('stp_tgl_mulai').value = '';
+            document.getElementById('stp_tgl_selesai').value = '';
+            document.getElementById('btn-simpan-stp').innerHTML = '<i class="bi bi-send-check me-2"></i>Simpan Surat Tugas Panitia';
+            Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Surat tugas panitia digandakan dari ' + id, text: 'Isi tanggal dan nomor surat, ubah bagian lain bila perlu, lalu simpan.', timer: 5000, showConfirmButton: false });
+            const el = document.getElementById('stp_tgl_mulai'); if (el) el.focus();
+        }
+</script>

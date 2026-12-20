@@ -1,0 +1,31 @@
+                <div id="menu-log-sistem" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-journal-check text-secondary me-2"></i>Log Sistem</div>
+                            <div class="page-sub">Jejak aktivitas pengguna, error server, dan riwayat login (khusus Admin).</div>
+                        </div>
+                        <div class="d-flex gap-2 flex-wrap align-items-center">
+                            <select id="log_jenis" class="form-select form-select-sm" style="width:170px;" onchange="loadLogSistem()">
+                                <option value="aktivitas">Aktivitas Pengguna</option>
+                                <option value="error">Error Server</option>
+                                <option value="login">Riwayat Login</option>
+                            </select>
+                            <select id="log_limit" class="form-select form-select-sm" style="width:110px;" onchange="loadLogSistem()">
+                                <option value="100">100 terbaru</option>
+                                <option value="200" selected>200 terbaru</option>
+                                <option value="500">500 terbaru</option>
+                                <option value="1000">1000 terbaru</option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-primary" onclick="loadLogSistem()"><i class="bi bi-arrow-clockwise me-1"></i>Segarkan</button>
+                        </div>
+                    </div>
+                    <div class="custom-card p-0">
+                        <div class="table-wrap" style="max-height:70vh;overflow-y:auto;">
+                            <table class="simrapat-table" style="min-width:760px;">
+                                <thead id="log-thead"></thead>
+                                <tbody id="log-tbody"><tr><td class="text-center text-muted py-4">Memuat data...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+

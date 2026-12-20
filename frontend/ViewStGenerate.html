@@ -1,0 +1,72 @@
+                <!-- ══════════════ SURAT TUGAS: GENERATE ══════════════ -->
+                <div id="menu-st-generate" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-file-earmark-text text-danger me-2"></i>Generate Surat Tugas</div>
+                            <div class="page-sub">Buat dokumen Surat Tugas (Docs &amp; PDF) dari template sesuai jumlah peserta.</div>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="loadTabelSuratTugasGenerate()"><i class="bi bi-arrow-clockwise me-1"></i>Segarkan</button>
+                    </div>
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <input type="text" id="stg_search" class="form-control form-control-sm" placeholder="🔍 Cari judul / ID..." style="width:210px;" oninput="renderPage('stg')">
+                        <select id="stg_filter_gen" class="form-select form-select-sm" style="width:165px;" onchange="renderPage('stg')">
+                            <option value="">Semua Status Dokumen</option>
+                            <option value="generated">Sudah Digenerate</option>
+                            <option value="belum">Belum Digenerate</option>
+                        </select>
+                        <select id="stg_filter_bulan" class="form-select form-select-sm" style="width:125px;" onchange="renderPage('stg')">
+                            <option value="">Semua Bulan</option>
+                            <option value="1">Januari</option>
+                            <option value="2">Februari</option>
+                            <option value="3">Maret</option>
+                            <option value="4">April</option>
+                            <option value="5">Mei</option>
+                            <option value="6">Juni</option>
+                            <option value="7">Juli</option>
+                            <option value="8">Agustus</option>
+                            <option value="9">September</option>
+                            <option value="10">Oktober</option>
+                            <option value="11">November</option>
+                            <option value="12">Desember</option>
+                        </select>
+                        <select id="stg_filter_tahun" class="form-select form-select-sm" style="width:105px;" onchange="renderPage('stg')">
+                            <option value="">Semua Tahun</option>
+                        </select>
+
+                    </div>
+                    <div class="custom-card p-0">
+                        <div class="table-wrap">
+                            <table class="simrapat-table" style="min-width:1000px;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:110px;text-align:center;">ID Surat Tugas</th>
+                                        <th style="width:230px;text-align:center;">Judul Kegiatan & Info</th>
+                                        <th style="width:110px;text-align:center;">Jenis Template</th>
+                                        <th style="width:90px;text-align:center;">Bahasa</th>
+                                        <th style="width:80px;text-align:center;">Opsi</th> <!-- ← TAMBAHKAN INI -->
+                                        <th style="width:100px;text-align:center;">Aksi Generate</th>
+                                        <th style="width:200px;text-align:center;">Status Dokumen</th>
+                                        <th style="width:130px;text-align:center;">Status Penugasan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-st-generate">
+                                    <tr>
+                                        <td colspan="6" class="text-center text-muted py-4">Memuat data...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="pagination-bar px-3">
+                            <div class="d-flex align-items-center gap-2"><span class="page-info" id="stg_page_info"></span></div>
+                            <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="stg_per_page" onchange="changePerPage('stg')">
+                                    <option value="10">10/hal</option>
+                                    <option value="20">20/hal</option>
+                                    <option value="50">50/hal</option>
+                                    <option value="100">100/hal</option>
+                                </select>
+                                <div class="page-btns" id="stg_page_btns"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+

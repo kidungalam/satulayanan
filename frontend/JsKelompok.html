@@ -1,0 +1,267 @@
+<script>
+        // ══════════════════════════════════════
+        // KELOMPOK PESERTA: halaman pengaturan + tombol "Kelompok" di form Rapat / Surat Tugas / Surat Tugas Panitia
+        // ══════════════════════════════════════
+        let _kpKelola = [];
+        let _kpPakai = null;
+        let _kpBisaBersama = false;
+        let _kpSiap = false;
+
+        function kpMuatPakai(cb, paksa) {
+            if (_kpPakai && !paksa) { cb(_kpPakai); return; }
+            srv.withSuccessHandler(function(res) {
+                if (res && res.success) { _kpPakai = res.daftar || []; _kpBisaBersama = !!res.bisaBersama; cb(_kpPakai); }
+                else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat memuat kelompok.', 'error');
+            }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).getKelompokPakai();
+        }
+
+        // ---------- halaman pengaturan ----------
+        function kpIsiOpsiPegawai() {
+            const sel = document.getElementById('kp_anggota');
+            const cur = $('#kp_anggota').val() || [];
+            sel.innerHTML = '';
+            (typeof _daftarPegawai !== 'undefined' && _daftarPegawai ? _daftarPegawai : []).forEach(function(p) {
+                if (!p.email) return;
+                sel.add(new Option(p.nama + ' (' + p.email + ')', p.email));
+            });
+            $('#kp_anggota').val(cur).trigger('change');
+        }
+
+        function initKelompok() {
+            if (!_kpSiap) {
+                _kpSiap = true;
+                $('#kp_anggota').select2({ placeholder: 'Ketik nama untuk mencari...', allowClear: true, width: '100%' });
+                $('#kp_anggota').on('change', function() {
+                    const n = ($('#kp_anggota').val() || []).length;
+                    const c = document.getElementById('kp_counter');
+                    c.textContent = n + ' dipilih';
+                    c.className = 'badge ms-1 ' + (n > 0 ? 'bg-success' : 'bg-secondary');
+                });
+            }
+            kpIsiOpsiPegawai();
+            kpMuat();
+        }
+
+        function kpMuat() {
+            document.getElementById('kp-tbody').innerHTML = skelBaris(5);
+            srv.withSuccessHandler(function(res) {
+                if (!res || !res.success) { document.getElementById('kp-tbody').innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">' + esc((res && res.message) || 'Gagal memuat.') + '</td></tr>'; return; }
+                _kpKelola = res.daftar || [];
+                _kpBisaBersama = !!res.bisaBersama;
+                document.getElementById('kp_opt_bersama').disabled = !_kpBisaBersama;
+                kpRender();
+            }).withFailureHandler(function(err) { document.getElementById('kp-tbody').innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">' + esc(err.message || err) + '</td></tr>'; }).getKelompokKelola();
+        }
+
+        function kpRender() {
+            setData('kp', _kpKelola);
+            renderPage('kp');
+        }
+        function filterKp() {
+            const q = String((document.getElementById('kp_cari') || {}).value || '').trim().toLowerCase();
+            const j = (document.getElementById('kp_f_jenis') || {}).value || '', st = (document.getElementById('kp_f_status') || {}).value || '';
+            return (_kpKelola || []).filter(function(k) {
+                if (j && k.jenis !== j) return false;
+                if (st && k.status !== st) return false;
+                return !q || (String(k.nama || '') + ' ' + String(k.ket || '')).toLowerCase().indexOf(q) !== -1;
+            });
+        }
+        function renderTabelKp(rows) {
+            const tb = document.getElementById('kp-tbody');
+            if (!_kpKelola.length) { tb.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Belum ada kelompok. Buat lewat formulir di atas.</td></tr>'; return; }
+            if (!rows.length) { tb.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Tidak ada kelompok yang cocok dengan filter.</td></tr>'; return; }
+            tb.innerHTML = rows.map(function(k) {
+                const aktif = k.status === 'Aktif';
+                return '<tr' + (aktif ? '' : ' style="opacity:.65;"') + '><td><b>' + esc(k.nama) + '</b>' + (k.ket ? '<br><small class="text-muted">' + esc(k.ket) + '</small>' : '') +
+                    (k.takAda ? '<br><small class="text-warning"><i class="bi bi-exclamation-triangle"></i> ' + esc(k.takAda) + ' anggota tidak lagi ada di database pegawai</small>' : '') + '</td>' +
+                    '<td class="text-center"><span class="badge-status" style="background:' + (k.jenis === 'Bersama' ? '#ebf4ff;color:#2b6cb0' : '#faf5ff;color:#6b46c1') + ';">' + esc(k.jenis) + '</span></td>' +
+                    '<td class="text-center">' + esc(k.jumlah) + '</td>' +
+                    '<td class="text-center"><span class="badge-status ' + (aktif ? 'badge-aktif' : 'badge-nonaktif') + '">' + esc(k.status) + '</span></td>' +
+                    '<td class="text-center"><div class="d-flex gap-1 justify-content-center flex-wrap">' +
+                        '<button class="btn btn-xs btn-outline-info" onclick="kpLihat(' + jsArg(k.id) + ')" title="Lihat anggota" aria-label="Lihat anggota"><i class="bi bi-eye"></i></button>' +
+                        '<button class="btn btn-xs btn-outline-secondary" onclick="kpGandakan(' + jsArg(k.id) + ')" title="Gandakan (salin sebagai kelompok baru)" aria-label="Gandakan kelompok"><i class="bi bi-copy"></i></button>' +
+                        (k.bisaUbah ?
+                        '<button class="btn btn-xs btn-outline-warning" onclick="kpEdit(' + jsArg(k.id) + ')" title="Ubah kelompok" aria-label="Ubah kelompok"><i class="bi bi-pencil"></i></button>' +
+                        '<button class="btn btn-xs btn-outline-danger" onclick="kpHapus(' + jsArg(k.id) + ')" title="Hapus kelompok" aria-label="Hapus kelompok"><i class="bi bi-trash"></i></button>' : '') +
+                        '</div></td></tr>';
+            }).join('');
+        }
+
+        // isi form dari sebuah kelompok; anggota yang tidak ada lagi di database pegawai dilaporkan
+        function kpIsiForm(k) {
+            document.getElementById('kp_ket').value = k.ket || '';
+            const ada = {}, opsi = document.getElementById('kp_anggota').options;
+            for (let i = 0; i < opsi.length; i++) ada[opsi[i].value.toLowerCase()] = opsi[i].value;
+            const pilih = [], hilang = [];
+            k.anggota.forEach(function(a) { const v = ada[a.email.toLowerCase()]; if (v) pilih.push(v); else hilang.push(a.nama); });
+            $('#kp_anggota').val(pilih).trigger('change');
+            document.getElementById('kp_peringatan').textContent = hilang.length ? hilang.length + ' anggota tidak ada lagi di database pegawai dan akan dihapus saat disimpan: ' + hilang.join(', ') : '';
+            document.getElementById('formKelompok').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function kpEdit(id) {
+            const k = _kpKelola.find(x => x.id === id);
+            if (!k) return;
+            document.getElementById('kp_edit').value = k.id;
+            document.getElementById('kp_form_judul').textContent = 'Ubah Kelompok ' + k.id;
+            document.getElementById('kp_nama').value = k.nama;
+            document.getElementById('kp_status').value = k.status;
+            const j = document.getElementById('kp_jenis'); j.value = k.jenis; j.disabled = false;
+            kpIsiForm(k);
+        }
+
+        function kpGandakan(id) {
+            const k = _kpKelola.find(x => x.id === id);
+            if (!k) return;
+            document.getElementById('kp_edit').value = '';
+            document.getElementById('kp_form_judul').textContent = 'Kelompok Baru (salinan dari ' + k.id + ')';
+            document.getElementById('kp_nama').value = (k.nama + ' (salinan)').slice(0, 60);
+            document.getElementById('kp_status').value = 'Aktif';
+            const j = document.getElementById('kp_jenis'); j.disabled = false;
+            j.value = (k.jenis === 'Bersama' && _kpBisaBersama) ? 'Bersama' : 'Pribadi';
+            kpIsiForm(k);
+            document.getElementById('kp_nama').focus();
+            document.getElementById('kp_nama').select();
+        }
+
+        function kpLihat(id) {
+            const k = _kpKelola.find(x => x.id === id);
+            if (!k) return;
+            const hilang = {};
+            ((typeof _daftarPegawai !== 'undefined' && _daftarPegawai) ? _daftarPegawai : []).forEach(p => { if (p.email) hilang[p.email.toLowerCase()] = true; });
+            Swal.fire({
+                title: esc(k.nama), width: 560, confirmButtonText: 'Tutup',
+                html: '<div class="text-start" style="font-size:.84rem;"><div class="text-muted mb-2">' + esc(k.id) + ' · ' + esc(k.jenis) + ' · ' + esc(k.status) + ' · ' + esc(k.jumlah) + ' anggota' + (k.ket ? '<br>' + esc(k.ket) : '') + '</div>' +
+                    '<ol class="mb-0 ps-3" style="max-height:320px;overflow-y:auto;">' + k.anggota.map(a => '<li>' + esc(a.nama) + (a.tugas ? ' <span class="badge bg-light text-dark border">' + esc(a.tugas) + '</span>' : '') + ' <small class="text-muted">(' + esc(a.email) + ')</small>' + (hilang[a.email.toLowerCase()] ? '' : ' <small class="text-warning">— tidak ada di database pegawai</small>') + '</li>').join('') + '</ol></div>'
+            });
+        }
+
+        function kpReset() {
+            document.getElementById('formKelompok').reset();
+            document.getElementById('kp_edit').value = '';
+            document.getElementById('kp_jenis').disabled = false;
+            document.getElementById('kp_form_judul').textContent = 'Tambah Kelompok';
+            document.getElementById('kp_peringatan').textContent = '';
+            $('#kp_anggota').val(null).trigger('change');
+        }
+
+        function kpSimpan(e) {
+            e.preventDefault();
+            const emails = $('#kp_anggota').val() || [];
+            if (!emails.length) return Swal.fire('Perhatian', 'Pilih minimal satu anggota.', 'warning');
+            const btn = document.getElementById('kp_btn');
+            btn.disabled = true;
+            srv.withSuccessHandler(function(res) {
+                btn.disabled = false;
+                if (res && res.success) {
+                    Swal.fire({ title: 'Berhasil!', text: res.message, icon: 'success', timer: 1500, showConfirmButton: false });
+                    kpReset(); _kpPakai = null; kpMuat();
+                } else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menyimpan.', 'error');
+            }).withFailureHandler(function(err) { btn.disabled = false; Swal.fire('Error Server', err.message || err, 'error'); }).simpanKelompok({
+                id: document.getElementById('kp_edit').value, nama: document.getElementById('kp_nama').value.trim(), jenis: document.getElementById('kp_jenis').value,
+                status: document.getElementById('kp_status').value, ket: document.getElementById('kp_ket').value.trim(), anggota: emails.map(e => ({ email: e }))
+            });
+        }
+
+        function kpHapus(id) {
+            const k = _kpKelola.find(x => x.id === id);
+            if (!k) return;
+            konfirmasiHapus({ jenis: 'Kelompok', nama: k.nama + ' (' + k.jumlah + ' anggota)', dampak: 'Rapat atau surat yang sudah dibuat tidak terpengaruh.' }).then(function(r) {
+                if (!r.isConfirmed) return;
+                srv.withSuccessHandler(function(res) {
+                    if (res && res.success) { Swal.fire({ title: 'Dihapus', icon: 'success', timer: 1200, showConfirmButton: false }); _kpPakai = null; kpMuat(); }
+                    else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menghapus.', 'error');
+                }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).hapusKelompok(id);
+            });
+        }
+
+        // ---------- pakai kelompok di form ----------
+        // target: 'rapat' | 'st' | 'stp'
+        function bukaKelompok(target) {
+            if (target !== 'stp') {
+                const selId = target === 'st' ? 'st_selectPeserta' : 'selectPeserta';
+                const dd = document.getElementById(selId);
+                if (!dd || dd.options.length === 0) return Swal.fire('Perhatian', 'Daftar pegawai belum selesai dimuat. Coba lagi sebentar lagi.', 'warning');
+            }
+            kpMuatPakai(function(daftar) {
+                if (!daftar.length) return Swal.fire('Info', 'Belum ada kelompok tersimpan. Buat di menu Kelompok Peserta, atau gunakan tombol "Simpan sebagai kelompok" di form ini.', 'info');
+                imporPilihSumber('Pakai kelompok peserta', daftar.map(k => ({ id: k.id, judul: k.nama, jumlah: k.jumlah, info: k.jenis + (k.ket ? ' · ' + k.ket : '') })), function(id) { kpPratinjau(target, id); });
+            }, true);
+        }
+
+        function kpPratinjau(target, id) {
+            const k = (_kpPakai || []).find(x => x.id === id);
+            if (!k) return;
+            const emails = k.anggota.map(a => a.email), namas = k.anggota.map(a => a.nama);
+            const kembali = function() { bukaKelompok(target); };
+            if (target === 'stp') {
+                const peta = {};
+                (typeof _daftarPegawai !== 'undefined' && _daftarPegawai ? _daftarPegawai : []).forEach(p => { if (p.email) peta[p.email.toLowerCase()] = p; });
+                const ada = [], hilang = [];
+                k.anggota.forEach(function(a) {
+                    const p = peta[a.email.toLowerCase()];
+                    if (p) { if (!ada.some(x => x.v === p.nama)) ada.push({ v: p.nama, nama: p.nama, nik: p.nik || '', tugas: a.tugas || '' }); } else hilang.push(a.nama);
+                });
+                return imporPratinjau({ judul: k.nama, id: k.id, ada: ada, hilang: hilang, sekarang: stpJumlahTerisi(), denganTugas: ada.some(x => x.tugas), onKembali: kembali, onKonfirm: stpTerapkanPilihan });
+            }
+            const selId = target === 'st' ? 'st_selectPeserta' : 'selectPeserta';
+            const h = imporSiapkanSelect(selId, emails, namas);
+            imporPratinjau({
+                judul: k.nama, id: k.id, ada: h.ada, hilang: h.hilang, sekarang: h.sekarang, denganTugas: false, onKembali: kembali,
+                onKonfirm: function(pilih, ganti) { imporTerapkanSelect(selId, pilih, ganti, target === 'st' ? updatePesertaCounter_st : updatePesertaCounter); }
+            });
+        }
+
+        // ---------- simpan pilihan peserta di form sebagai kelompok ----------
+        function kpEmailDariForm(target) {
+            if (target === 'stp') {
+                const peta = {};
+                (typeof _daftarPegawai !== 'undefined' && _daftarPegawai ? _daftarPegawai : []).forEach(p => { peta[p.nama] = p; });
+                return Array.prototype.map.call(document.querySelectorAll('#stp_peserta_body .stp-peserta-select'), s => s.value).filter(Boolean)
+                    .map(n => (peta[n] && peta[n].email) || '').filter(Boolean);
+            }
+            return ($('#' + (target === 'st' ? 'st_selectPeserta' : 'selectPeserta')).val() || []).map(v => String(v).split('|')[0].trim()).filter(Boolean);
+        }
+
+        // anggota STP beserta tugasnya (urutan sama dengan kpEmailDariForm)
+        function kpAnggotaStpDariForm() {
+            const peta = {};
+            (typeof _daftarPegawai !== 'undefined' && _daftarPegawai ? _daftarPegawai : []).forEach(p => { peta[p.nama] = p; });
+            const hasil = [];
+            Array.prototype.forEach.call(document.querySelectorAll('#stp_peserta_body tr'), function(tr) {
+                const sel = tr.querySelector('.stp-peserta-select'); if (!sel || !sel.value) return;
+                const p = peta[sel.value]; if (!p || !p.email) return;
+                const m = tr.id.match(/stp_row_(\d+)/), rid = m ? m[1] : null, ts = tr.querySelector('.stp-tugas-select');
+                let t = ($(ts).val() || []).filter(v => v !== '__lain__');
+                const lain = document.getElementById('stp_tugas_lain_' + rid);
+                if (($(ts).val() || []).includes('__lain__') && lain && lain.value.trim()) t.push(lain.value.trim());
+                hasil.push({ email: p.email, tugas: t.join(', ') });
+            });
+            return hasil;
+        }
+
+        function kpSimpanDariForm(target) {
+            const emails = kpEmailDariForm(target);
+            if (!emails.length) return Swal.fire('Perhatian', 'Pilih peserta terlebih dahulu (peserta tanpa email tidak dapat disimpan).', 'warning');
+            kpMuatPakai(function() {
+                Swal.fire({
+                    title: 'Simpan sebagai kelompok', showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal',
+                    html: '<div class="text-start"><div class="text-muted mb-2" style="font-size:.8rem;">' + emails.length + ' orang akan disimpan.</div>' +
+                          '<label class="form-label mb-0" style="font-size:.8rem;">Nama kelompok</label><input type="text" id="kps_nama" class="form-control form-control-sm mb-2" maxlength="60">' +
+                          '<label class="form-label mb-0" style="font-size:.8rem;">Jenis</label><select id="kps_jenis" class="form-select form-select-sm"><option value="Pribadi">Pribadi (hanya saya)</option>' +
+                          (_kpBisaBersama ? '<option value="Bersama">Bersama (semua user)</option>' : '') + '</select></div>',
+                    preConfirm: function() {
+                        const nama = document.getElementById('kps_nama').value.trim();
+                        if (!nama) { Swal.showValidationMessage('Nama kelompok wajib diisi.'); return false; }
+                        return { nama: nama, jenis: document.getElementById('kps_jenis').value };
+                    }
+                }).then(function(r) {
+                    if (!r.isConfirmed || !r.value) return;
+                    srv.withSuccessHandler(function(res) {
+                        if (res && res.success) { _kpPakai = null; Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Kelompok "' + r.value.nama + '" disimpan', timer: 2500, showConfirmButton: false }); }
+                        else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menyimpan.', 'error');
+                    }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).simpanKelompok({ nama: r.value.nama, jenis: r.value.jenis, status: 'Aktif', ket: '', anggota: (target === 'stp' ? kpAnggotaStpDariForm() : emails.map(e => ({ email: e }))) });
+                });
+            });
+        }
+</script>

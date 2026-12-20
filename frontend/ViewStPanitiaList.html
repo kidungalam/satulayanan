@@ -1,0 +1,62 @@
+                <!-- ══════════════ SURAT TUGAS PANITIA: DAFTAR ══════════════ -->
+                <div id="menu-st-panitia-list" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-table text-primary me-2"></i>Daftar Surat Tugas Panitia</div>
+                            <div class="page-sub">Kelola data Surat Tugas Panitia yang sudah tersimpan.</div>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="loadTabelSuratTugasPanitia()">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Segarkan
+                        </button>
+                    </div>
+
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <input type="text" id="stp_search" class="form-control form-control-sm" placeholder="🔍 Cari judul / ID..." style="width:200px;" oninput="renderPage('stp')">
+                        <select id="stp_filter_status" class="form-select form-select-sm" style="width:150px;" onchange="renderPage('stp')">
+                            <option value="">Semua Status</option>
+                            <option value="direncanakan">Direncanakan</option>
+                            <option value="tergenerate">Tergenerate</option>
+                            <option value="selesai">Selesai</option>
+                            <option value="batal">Batal</option>
+                        </select>
+                    </div>
+
+                    <div class="custom-card p-0">
+                        <div class="table-wrap">
+                            <table class="simrapat-table" style="min-width:1000px;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:120px;text-align:center;">ID / No. Surat</th>
+                                        <th style="width:200px;text-align:center;">Judul Penugasan</th>
+                                        <th style="width:130px;text-align:center;">Tanggal</th>
+                                        <th style="width:130px;text-align:center;">Pejabat</th>
+                                        <th style="width:60px;text-align:center; white-space: normal;
+                                            word-wrap: break-word;
+                                            vertical-align: middle;">Jml Peserta</th>
+                                        <th style="width:100px;text-align:center;">Status</th>
+                                        <th style="width:160px;text-align:center;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-stp">
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted py-4">Memuat data...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="pagination-bar px-3">
+                            <div class="d-flex align-items-center gap-2"><span class="page-info" id="stp_page_info"></span></div>
+                            <div class="d-flex align-items-center gap-2">
+                                <select class="per-page-sel" id="stp_per_page" onchange="changePerPage('stp')">
+                                    <option value="10">10/hal</option>
+                                    <option value="20">20/hal</option>
+                                    <option value="50">50/hal</option>
+                                    <option value="100">100/hal</option>
+                                </select>
+                                <div class="page-btns" id="stp_page_btns"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+

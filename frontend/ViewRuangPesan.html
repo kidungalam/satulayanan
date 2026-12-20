@@ -1,0 +1,46 @@
+                <!-- ══════════════ RUANG: PEMESANAN ══════════════ -->
+                <div id="menu-ruang-pesan" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-bookmark-check text-primary me-2"></i>Pemesanan Ruang</div>
+                            <div class="page-sub">Pesan ruang untuk kegiatan di luar agenda rapat (kuliah tamu, latihan, dan lain-lain).</div>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="rpMuat()" title="Muat ulang daftar pemesanan"><i class="bi bi-arrow-clockwise me-1"></i>Segarkan</button>
+                    </div>
+                    <div class="custom-card p-4 mb-3">
+                        <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-plus-circle text-success me-1"></i>Pesan Ruang</h6>
+                        <form id="formPesanRuang" onsubmit="rpSimpan(event)" autocomplete="off">
+                            <div class="row g-3">
+                                <div class="col-md-4"><label class="form-label">Ruang</label><select id="rp_ruang" class="form-select" required></select><div id="rp_info_ruang" class="text-muted mt-1" style="font-size:.72rem;"></div></div>
+                                <div class="col-md-3"><label class="form-label">Tanggal</label><input type="date" id="rp_tgl" class="form-control" required></div>
+                                <div class="col-6 col-md-2"><label class="form-label">Mulai</label><input type="time" id="rp_mulai" class="form-control" required></div>
+                                <div class="col-6 col-md-2"><label class="form-label">Selesai</label><input type="time" id="rp_selesai" class="form-control" required></div>
+                                <div class="col-md-5"><label class="form-label">Keperluan</label><input type="text" id="rp_kep" class="form-control" maxlength="200" required placeholder="Kegiatan yang akan dilakukan"></div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Pemesan <small class="text-muted fw-normal">(dari daftar pegawai)</small></label>
+                                    <select id="rp_pemesan_sel" class="form-select" onchange="pilihPegawaiGanti('rp_pemesan')"></select>
+                                    <input type="text" id="rp_pemesan_txt" class="form-control mt-1" style="display:none;" maxlength="100" placeholder="Ketik nama pemesan">
+                                </div>
+                                <div class="col-md-3"><label class="form-label">Jumlah peserta <small class="text-muted fw-normal">(opsional)</small></label><input type="number" min="0" id="rp_jumlah" class="form-control"></div>
+                                <div class="col-12 d-flex gap-2">
+                                    <button type="submit" id="rp_btn" class="btn btn-gradient"><i class="bi bi-bookmark-check me-1"></i>Pesan Ruang</button>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="rpReset()">Kosongkan</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <input type="text" id="rp_cari" class="form-control form-control-sm" placeholder="🔍 Cari keperluan / pemesan / ruang..." style="width:260px;" oninput="rpRender()">
+                        <select id="rp_f_status" class="form-select form-select-sm" style="width:130px;" onchange="rpRender()"><option value="">Semua Status</option><option value="Aktif">Aktif</option><option value="Batal">Batal</option></select>
+                        <div class="form-check ms-1"><input class="form-check-input" type="checkbox" id="rp_f_depan" onchange="rpRender()" checked><label class="form-check-label" for="rp_f_depan" style="font-size:.8rem;">Hanya hari ini &amp; mendatang</label></div>
+                    </div>
+                    <div class="custom-card p-0"><div class="table-wrap" style="max-height:55vh;overflow-y:auto;">
+                        <table class="simrapat-table" style="min-width:900px;">
+                            <thead><tr>
+                                <th style="width:120px;text-align:center;">ID</th><th style="width:170px;text-align:center;">Ruang</th><th style="width:150px;text-align:center;">Tanggal / Jam</th>
+                                <th style="text-align:center;">Keperluan</th><th style="width:150px;text-align:center;">Pemesan</th><th style="width:100px;text-align:center;">Status</th><th style="width:70px;text-align:center;">Aksi</th>
+                            </tr></thead>
+                            <tbody id="rp-tbody"><tr><td colspan="7" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                        </table>
+                    </div></div>
+                </div>

@@ -1,0 +1,23 @@
+                <!-- ══════════════ RUANG: JADWAL HARIAN ══════════════ -->
+                <div id="menu-ruang-jadwal" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-calendar-day text-primary me-2"></i>Jadwal Penggunaan Ruang</div>
+                            <div class="page-sub">Garis waktu harian: siapa memakai ruang apa dan kapan.</div>
+                        </div>
+                        <div class="d-flex gap-1 align-items-center">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="ruGeserHari(-1)" title="Hari sebelumnya" aria-label="Hari sebelumnya"><i class="bi bi-chevron-left"></i></button>
+                            <input type="date" id="rj_tgl" class="form-control form-control-sm" style="width:150px;" onchange="ruMuatJadwal()">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="ruGeserHari(1)" title="Hari berikutnya" aria-label="Hari berikutnya"><i class="bi bi-chevron-right"></i></button>
+                            <button class="btn btn-sm btn-outline-primary" onclick="ruHariIni()" title="Kembali ke hari ini">Hari ini</button>
+                        </div>
+                    </div>
+                    <div id="rj-info" class="text-muted mb-2" style="font-size:.78rem;"></div>
+                    <div class="custom-card p-3"><div id="rj-timeline" style="overflow-x:auto;"><div class="text-center text-muted py-4">Memuat...</div></div></div>
+                    <div class="d-flex gap-3 flex-wrap mt-2" style="font-size:.74rem;">
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#667eea;border-radius:3px;"></span> Rapat</span>
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#ed8936;border-radius:3px;"></span> Pemesanan ruang</span>
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#edf2f7;border:1px solid #cbd5e0;border-radius:3px;"></span> Di luar jam operasional</span>
+                    </div>
+                    <div id="rj-lain" class="mt-3"></div>
+                </div>

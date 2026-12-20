@@ -1,0 +1,29 @@
+                <!-- ══════════════ RUANG: KALENDER ══════════════ -->
+                <div id="menu-ruang-kalender" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-calendar3 text-primary me-2"></i>Kalender Ruang &amp; Rapat</div>
+                            <div class="page-sub">Tampilan bulanan penggunaan ruang atau seluruh rapat. Klik tanggal untuk melihat rinciannya.</div>
+                        </div>
+                        <div class="d-flex gap-1 align-items-center">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="ruGeserBulan(-1)" title="Bulan sebelumnya" aria-label="Bulan sebelumnya"><i class="bi bi-chevron-left"></i></button>
+                            <div id="rk-judul" class="fw-bold text-center" style="min-width:150px;font-size:.92rem;"></div>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="ruGeserBulan(1)" title="Bulan berikutnya" aria-label="Bulan berikutnya"><i class="bi bi-chevron-right"></i></button>
+                            <button class="btn btn-sm btn-outline-primary" onclick="ruBulanIni()" title="Kembali ke bulan ini">Hari ini</button>
+                        </div>
+                    </div>
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <select id="rk_mode" class="form-select form-select-sm" style="width:210px;" onchange="ruMuatKalender()">
+                            <option value="ruang">Penggunaan ruang (rapat + pemesanan)</option>
+                            <option value="rapat">Semua rapat (termasuk online)</option>
+                        </select>
+                        <select id="rk_ruang" class="form-select form-select-sm" style="width:200px;" onchange="ruMuatKalender()"><option value="">Semua ruang</option></select>
+                    </div>
+                    <div class="custom-card p-2" style="overflow-x:auto;"><div id="rk-grid" style="min-width:760px;"></div></div>
+                    <div class="d-flex gap-3 flex-wrap mt-2" style="font-size:.74rem;">
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#667eea;border-radius:3px;"></span> Rapat di ruang</span>
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#ed8936;border-radius:3px;"></span> Pemesanan ruang</span>
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#319795;border-radius:3px;"></span> Rapat online</span>
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#718096;border-radius:3px;"></span> Rapat tanpa ruang terdaftar</span>
+                    </div>
+                </div>

@@ -1,0 +1,101 @@
+                <!-- ══════════════ NOMOR SURAT ══════════════ -->
+                <div id="menu-nomor-surat" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-hash text-primary me-2"></i>Nomor Surat</div>
+                            <div class="page-sub">Ambil nomor surat umum (manual) atau nomor ICMB (otomatis berurutan, reset tiap tahun).</div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-sm btn-outline-primary" onclick="nsMuat()" title="Muat ulang daftar nomor surat"><i class="bi bi-arrow-clockwise me-1"></i>Segarkan</button>
+                            <button class="btn btn-sm btn-outline-success" onclick="nsExcel()" title="Ekspor daftar sesuai filter ke Excel"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+                        </div>
+                    </div>
+
+                    <div id="ns-ringkas" class="row g-2 mb-3"></div>
+
+                    <div class="custom-card p-4 mb-3">
+                        <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-plus-circle text-success me-1"></i>Ambil Nomor Surat Baru</h6>
+                        <form id="formNomorSurat" onsubmit="nsSimpan(event)" autocomplete="off">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label class="form-label">Jenis Nomor</label>
+                                    <select id="ns_jenis" class="form-select" onchange="nsGantiJenis()">
+                                        <option value="Umum">Nomor Umum (manual)</option>
+                                        <option value="ICMB">Nomor ICMB (otomatis)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Tanggal Surat</label>
+                                    <input type="date" id="ns_tanggal" class="form-control" required onchange="nsPreview()">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Nomor Surat <small id="ns_nomor_info" class="text-muted fw-normal"></small></label>
+                                    <input type="text" id="ns_nomor" class="form-control" maxlength="100" placeholder="Ketik nomor surat...">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Tujuan Surat</label>
+                                    <input type="text" id="ns_tujuan" class="form-control" maxlength="200" required placeholder="Kepada / instansi tujuan">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Peminta Nomor Surat</label>
+                                    <select id="ns_peminta_sel" class="form-select" onchange="pilihPegawaiGanti('ns_peminta')"></select>
+                                    <input type="text" id="ns_peminta_txt" class="form-control mt-1" style="display:none;" maxlength="100" placeholder="Ketik nama peminta">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Jenis Kegiatan</label>
+                                    <select id="ns_keg_jenis" class="form-select" onchange="nsGantiKegiatan()">
+                                        <option value="Lainnya">Lainnya</option>
+                                        <option value="Undangan">Undangan</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-9" id="ns_keg_wrap" style="display:none;">
+                                    <div class="row g-2 p-2 rounded" style="background:#f4f7ff;border:1px solid #dbe4ff;">
+                                        <div class="col-md-6"><label class="form-label">Nama Kegiatan Undangan <span class="text-danger">*</span></label><input type="text" id="ns_keg_nama" class="form-control" maxlength="200" placeholder="Nama acara / kegiatan"></div>
+                                        <div class="col-md-2"><label class="form-label">Tanggal <span class="text-danger">*</span></label><input type="date" id="ns_keg_tgl" class="form-control"></div>
+                                        <div class="col-6 col-md-2"><label class="form-label">Mulai <span class="text-danger">*</span></label><input type="time" id="ns_keg_mulai" class="form-control"></div>
+                                        <div class="col-6 col-md-2"><label class="form-label">Selesai <small class="text-muted fw-normal">(ops.)</small></label><input type="time" id="ns_keg_selesai" class="form-control"></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="form-label">Keterangan Surat <small class="text-muted fw-normal">(opsional)</small></label>
+                                    <textarea id="ns_ket" class="form-control" rows="2" maxlength="500" placeholder="Perihal / catatan"></textarea>
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label">File Surat <small class="text-muted fw-normal">(PDF / DOC / DOCX, maks. 10 MB &mdash; kosongkan jika surat menyusul; status menjadi &quot;Dipesan&quot;)</small></label>
+                                    <input type="file" id="ns_file" class="form-control" accept=".pdf,.doc,.docx">
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end gap-2">
+                                    <button type="submit" id="ns_btn_simpan" class="btn btn-gradient flex-fill"><i class="bi bi-hash me-1"></i>Ambil Nomor</button>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="nsReset()" title="Kosongkan form" aria-label="Kosongkan form"><i class="bi bi-x-lg"></i></button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <input type="text" id="ns_cari" class="form-control form-control-sm" placeholder="🔍 Cari nomor / tujuan / peminta..." style="width:240px;" oninput="nsRender()">
+                        <select id="ns_f_tahun" class="form-select form-select-sm" style="width:120px;" onchange="nsRender()"><option value="0">Semua Tahun</option></select>
+                        <select id="ns_f_jenis" class="form-select form-select-sm" style="width:130px;" onchange="nsRender()"><option value="">Semua Jenis</option><option value="Umum">Umum</option><option value="ICMB">ICMB</option></select>
+                        <select id="ns_f_keg" class="form-select form-select-sm" style="width:150px;" onchange="nsRender()"><option value="">Semua Kegiatan</option><option value="Undangan">Undangan</option><option value="Lainnya">Lainnya</option></select>
+                        <select id="ns_f_status" class="form-select form-select-sm" style="width:130px;" onchange="nsRender()"><option value="">Semua Status</option><option value="Terpakai">Terpakai</option><option value="Dipesan">Dipesan</option><option value="Batal">Batal</option></select>
+                    </div>
+
+                    <div class="custom-card p-0">
+                        <div class="table-wrap" style="max-height:62vh;overflow-y:auto;">
+                            <table class="simrapat-table" style="min-width:1000px;">
+                                <thead><tr>
+                                    <th style="width:130px;text-align:center;">ID / Jenis</th>
+                                    <th style="width:210px;text-align:center;">Nomor Surat</th>
+                                    <th style="width:110px;text-align:center;">Tanggal</th>
+                                    <th style="text-align:center;">Tujuan / Keterangan</th>
+                                    <th style="width:150px;text-align:center;">Peminta</th>
+                                    <th style="width:110px;text-align:center;">File Surat</th>
+                                    <th style="width:110px;text-align:center;">Status</th>
+                                    <th style="width:120px;text-align:center;">Aksi</th>
+                                </tr></thead>
+                                <tbody id="ns-tbody"><tr><td colspan="8" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div id="ns-info" class="text-muted mt-2" style="font-size:.74rem;"></div>
+                </div>

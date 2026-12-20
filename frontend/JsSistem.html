@@ -1,0 +1,916 @@
+<script>
+        // ══════════════════════════════════════
+        // PEMERIKSA DATA (khusus Admin; hanya-baca)
+        // ══════════════════════════════════════
+        let _rawIntegritas = null;
+
+        function jalankanPemeriksaan() {
+            document.getElementById('int-ringkas').innerHTML = '<div class="text-primary"><span class="spinner-border spinner-border-sm me-2"></span>Memeriksa data...</div>';
+            document.getElementById('int-tbody').innerHTML = '';
+            srv.withSuccessHandler(function(res) { _rawIntegritas = (res && res.success) ? res : null; renderIntegritas(res); }).periksaIntegritas();
+        }
+
+        function renderIntegritas(res) {
+            const sum = document.getElementById('int-ringkas'), tb = document.getElementById('int-tbody'), sel = document.getElementById('int_sheet');
+            if (!res || !res.success) {
+                sum.innerHTML = '<div class="alert alert-danger mb-0">' + esc((res && res.message) || 'Gagal memeriksa data.') + '</div>';
+                tb.innerHTML = '';
+                return;
+            }
+            const r = res.ringkas;
+            sum.innerHTML = '<span class="badge bg-danger me-1">Error ' + esc(r.error) + '</span><span class="badge bg-warning text-dark me-1">Peringatan ' + esc(r.warn) + '</span><span class="badge bg-info text-dark me-2">Info ' + esc(r.info) + '</span>' +
+                '<span class="text-muted" style="font-size:.78rem;">Diperiksa ' + esc(res.waktu) + ' · ' + Object.keys(res.diperiksa).map(k => esc(k) + ': ' + esc(res.diperiksa[k]) + ' baris').join(' · ') + '</span>' +
+                (res.dipotong ? '<div class="alert alert-warning py-1 px-2 mt-2 mb-0" style="font-size:.78rem;">Menampilkan 500 temuan teratas dari ' + esc(res.total) + '. Perbaiki yang berlevel Error lebih dulu, lalu periksa ulang.</div>' : '') +
+                (res.total === 0 ? '<div class="alert alert-success py-1 px-2 mt-2 mb-0" style="font-size:.8rem;">Tidak ada masalah ditemukan.</div>' : '');
+            const sheets = Array.from(new Set(res.temuan.map(t => t.sheet))).sort();
+            const cur = sel.value;
+            sel.innerHTML = '<option value="">Semua sheet</option>' + sheets.map(s => '<option value="' + esc(s) + '">' + esc(s) + '</option>').join('');
+            sel.value = sheets.indexOf(cur) !== -1 ? cur : '';
+            filterIntegritas();
+        }
+
+        function filterIntegritas() {
+            const res = _rawIntegritas, tb = document.getElementById('int-tbody');
+            if (!res) return;
+            const lv = document.getElementById('int_level').value, sh = document.getElementById('int_sheet').value, q = document.getElementById('int_cari').value.toLowerCase();
+            const rows = res.temuan.filter(t => (!lv || t.level === lv) && (!sh || t.sheet === sh) && (!q || (t.id + ' ' + t.pesan).toLowerCase().indexOf(q) !== -1));
+            const badge = { error: '<span class="badge bg-danger">Error</span>', warn: '<span class="badge bg-warning text-dark">Peringatan</span>', info: '<span class="badge bg-info text-dark">Info</span>' };
+            tb.innerHTML = rows.length ? rows.map(t => '<tr><td class="text-center">' + (badge[t.level] || esc(t.level)) + '</td><td>' + esc(t.sheet) + '</td><td style="font-size:.78rem;word-break:break-word;">' + esc(t.id) +
+                '</td><td style="font-size:.8rem;white-space:normal;word-break:break-word;">' + esc(t.pesan) + '</td></tr>').join('') : '<tr><td colspan="4" class="text-center text-muted py-4">Tidak ada temuan untuk filter ini.</td></tr>';
+        }
+
+        // ══════════════════════════════════════
+        // OTOMASI TERJADWAL (khusus Admin; server menolak selain Admin)
+        // ══════════════════════════════════════
+        function kirimPengingatRapatEmail(id) {
+            Swal.fire({ title: 'Kirim email pengingat?', text: 'Email pengingat rapat akan dikirim ke seluruh peserta.', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, kirim', cancelButtonText: 'Batal' }).then(r => {
+                if (!r.isConfirmed) return;
+                Swal.fire({ title: 'Mengirim...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                srv.withSuccessHandler(function(res) {
+                    Swal.fire({ title: res.success ? 'Terkirim!' : 'Gagal!', text: res.message, icon: res.success ? 'success' : 'error' });
+                    loadTabelKalender();
+                }).kirimPengingatRapatEmail(id);
+            });
+        }
+
+        function loadInfoOtomasi(which) {
+            const el = document.getElementById(which === 'kal' ? 'info-otomasi-kal' : 'info-otomasi-st');
+            if (!el) return;
+            srv.withSuccessHandler(function(res) {
+                if (!res || !res.success) { el.style.display = 'none'; return; }
+                const jam = String(res.jam).padStart(2, '0') + ':00';
+                const bagian = [];
+                if (which === 'kal') {
+                    bagian.push(res.kalender.aktif ? 'undangan kalender dikirim <b>otomatis</b> ' + esc(res.kalender.hari) + ' hari sebelum rapat' : 'undangan kalender: <b>manual</b> (tombol Kirim)');
+                    bagian.push(res.rapatEmail.aktif ? 'email pengingat peserta <b>otomatis</b> ' + esc(res.rapatEmail.hari) + ' hari sebelum rapat' : 'email pengingat peserta: <b>manual</b> (tombol Email Peserta)');
+                } else {
+                    bagian.push(res.stIngat.aktif ? 'pengingat penugasan <b>otomatis</b> ' + esc(res.stIngat.hari) + ' hari sebelum tanggal mulai' : 'pengingat penugasan: <b>manual</b> (tombol Ingatkan Pst)');
+                    bagian.push(res.tagih.aktif ? 'tagih laporan <b>otomatis</b> ' + esc(res.tagih.setelah) + ' hari setelah selesai (ulang tiap ' + esc(res.tagih.ulang) + ' hari, maks ' + esc(res.tagih.maks) + '×)' : 'tagih laporan: <b>manual</b> (tombol Tagih Laporan)');
+                }
+                const ikon = res.aktif ? '🤖 <b>Otomasi aktif</b> (dicek tiap hari mulai pukul ' + esc(jam) + ')' : '✋ <b>Otomasi nonaktif</b>';
+                el.innerHTML = ikon + ' — ' + bagian.join('; ') + '. Tombol manual tetap dapat dipakai kapan saja.';
+                el.style.display = 'block';
+            }).withFailureHandler(function() { el.style.display = 'none'; }).getInfoOtomasi();
+        }
+
+        let _otmCfg = null;
+        const otmEl = id => document.getElementById(id);
+        const otmNum = (id, def) => { const n = parseInt(otmEl(id).value, 10); return isNaN(n) ? def : n; };
+
+        function loadOtomasi() {
+            srv.withSuccessHandler(function(res) {
+                if (!res || !res.success) { Swal.fire({ title: 'Gagal', text: (res && res.message) || 'Tidak dapat memuat pengaturan otomasi.', icon: 'error' }); return; }
+                renderOtomasi(res);
+            }).getOtomasi();
+        }
+
+        function otmUbahMaster() {
+            const on = otmEl('otm_aktif').checked;
+            otmEl('otm_master_desc').innerHTML = on ? 'AKTIF — jenis yang saklarnya hidup akan dikirim otomatis setiap hari.' : 'NONAKTIF — tidak ada yang dikirim otomatis. Gunakan tombol manual.';
+        }
+
+        function renderOtomasi(res) {
+            const c = res.config; _otmCfg = c;
+            otmEl('otm_aktif').checked = !!c.aktif; otmUbahMaster();
+            otmEl('otm_jam').value = String(c.jam);
+            otmEl('otm_zona').textContent = 'Zona waktu: ' + res.zonaWaktu + ' · sekarang ' + res.sekarang;
+            otmEl('otm_kal_aktif').checked = !!c.kalender.aktif; otmEl('otm_kal_hari').value = c.kalender.hari;
+            otmEl('otm_re_aktif').checked = !!c.rapatEmail.aktif; otmEl('otm_re_hari').value = c.rapatEmail.hari;
+            otmEl('otm_si_aktif').checked = !!c.stIngat.aktif; otmEl('otm_si_hari').value = c.stIngat.hari;
+            otmEl('otm_tg_aktif').checked = !!c.tagih.aktif; otmEl('otm_tg_setelah').value = c.tagih.setelah; otmEl('otm_tg_ulang').value = c.tagih.ulang; otmEl('otm_tg_maks').value = c.tagih.maks; otmEl('otm_tg_usia').value = c.tagih.usia;
+            otmEl('otm_rg_aktif').checked = !!c.ringkasan.aktif; otmEl('otm_rg_email').value = c.ringkasan.email || '';
+            otmEl('otm_bk_aktif').checked = !!c.backup.aktif; otmEl('otm_bk_hari').value = String(c.backup.hari); otmEl('otm_bk_simpan').value = c.backup.simpan; otmEl('otm_bk_folder').value = c.backup.folder || '';
+            const p = res.pemicu;
+            const pem = p > 0 ? '<span class="badge bg-success">Pemicu terpasang</span>' : p === 0 ? '<span class="badge bg-warning text-dark">Pemicu BELUM terpasang — klik "Pasang Pemicu"</span>' : '<span class="badge bg-secondary">Status pemicu tidak dapat diperiksa (izin belum diberikan)</span>';
+            let last = '<span class="text-muted">Belum pernah berjalan.</span>';
+            if (res.terakhir) {
+                const r = res.terakhir;
+                const ringkas = (r.jobs || []).map(j => esc(j.label) + ': ' + esc(j.terkirim) + ' terkirim' + (j.gagal ? ', ' + esc(j.gagal) + ' gagal' : '') + (j.tertunda ? ', ' + esc(j.tertunda) + ' tertunda' : '')).join(' · ');
+                last = 'Terakhir berjalan <b>' + esc(r.waktu) + '</b> (' + esc(r.sumber) + (r.selesai ? '' : ', belum selesai — dilanjutkan jam berikutnya') + ')' + (ringkas ? '<br><span class="text-muted" style="font-size:.76rem;">' + ringkas + '</span>' : '');
+            }
+            const kuota = res.kuotaEmail === null || res.kuotaEmail === undefined ? '' : ' · sisa kuota email hari ini: <b>' + esc(res.kuotaEmail) + '</b>';
+            otmEl('otm_status_box').innerHTML = pem + kuota + '<div style="font-size:.82rem;margin-top:6px;">' + last + '</div>';
+            otmEl('otm_btn_jalankan').disabled = !c.aktif;
+        }
+
+        function bacaFormOtomasi() {
+            return {
+                aktif: otmEl('otm_aktif').checked, jam: otmNum('otm_jam', 7),
+                kalender: { aktif: otmEl('otm_kal_aktif').checked, hari: otmNum('otm_kal_hari', 7) },
+                rapatEmail: { aktif: otmEl('otm_re_aktif').checked, hari: otmNum('otm_re_hari', 1) },
+                stIngat: { aktif: otmEl('otm_si_aktif').checked, hari: otmNum('otm_si_hari', 1) },
+                tagih: { aktif: otmEl('otm_tg_aktif').checked, setelah: otmNum('otm_tg_setelah', 3), ulang: otmNum('otm_tg_ulang', 7), maks: otmNum('otm_tg_maks', 3), usia: otmNum('otm_tg_usia', 60) },
+                ringkasan: { aktif: otmEl('otm_rg_aktif').checked, email: otmEl('otm_rg_email').value.trim() },
+                backup: { aktif: otmEl('otm_bk_aktif').checked, hari: otmNum('otm_bk_hari', 0), simpan: otmNum('otm_bk_simpan', 8), folder: otmEl('otm_bk_folder').value.trim() }
+            };
+        }
+
+        function simpanOtomasi() {
+            const cfg = bacaFormOtomasi();
+            const lanjut = () => {
+                Swal.fire({ title: 'Menyimpan...', didOpen: () => Swal.showLoading() });
+                srv.withSuccessHandler(function(res) {
+                    if (res.success) { Swal.fire({ title: 'Tersimpan', text: res.message, icon: 'success' }); loadOtomasi(); }
+                    else Swal.fire({ title: 'Gagal', text: res.message, icon: 'error' });
+                }).simpanOtomasi(cfg);
+            };
+            if (cfg.aktif && !(_otmCfg && _otmCfg.aktif)) {
+                Swal.fire({ title: 'Aktifkan otomasi?', text: 'Jenis yang saklarnya hidup akan mengirim email dan undangan secara otomatis setiap hari. Gunakan "Simulasi" lebih dulu untuk melihat apa yang akan dikirim.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Ya, aktifkan', cancelButtonText: 'Batal' })
+                    .then(r => { if (r.isConfirmed) lanjut(); });
+            } else lanjut();
+        }
+
+        function renderHasilOtomasi(res, simulasi) {
+            const box = otmEl('otm_hasil');
+            if (!res || !res.success) { box.innerHTML = '<div class="alert alert-danger mb-0">' + esc((res && res.message) || 'Gagal.') + '</div>'; return; }
+            let h = '<div class="custom-card p-3 mt-3"><h6 class="fw-bold mb-2">' + (simulasi ? 'Hasil Simulasi — tidak ada yang dikirim' : 'Hasil Eksekusi') + ' <small class="text-muted fw-normal">' + esc(res.waktu) + '</small></h6>';
+            if (res.waktuHabis) h += '<div class="alert alert-warning py-1 px-2" style="font-size:.78rem;">Batas waktu eksekusi tercapai; sisanya dilanjutkan pada pemeriksaan jam berikutnya.</div>';
+            if (res.kuotaHabis) h += '<div class="alert alert-warning py-1 px-2" style="font-size:.78rem;">Kuota email harian hampir habis; sebagian ditunda.</div>';
+            (res.jobs || []).forEach(j => {
+                const sakl = j.aktif ? '<span class="badge bg-success">saklar aktif</span>' : '<span class="badge bg-secondary">saklar mati</span>';
+                const stat = simulasi ? 'Akan diproses: ' + esc(j.due) : 'Terkirim ' + esc(j.terkirim) + ' · Gagal ' + esc(j.gagal) + ' · Tertunda ' + esc(j.tertunda) + ' · Dilewati ' + esc(j.lewati);
+                h += '<div class="border rounded p-2 mb-2"><div class="d-flex justify-content-between flex-wrap gap-2"><strong>' + esc(j.label) + '</strong>' + sakl + '</div>' +
+                    '<div class="text-muted" style="font-size:.78rem;">' + stat + (j.catatan ? ' · ' + esc(j.catatan) : '') + '</div>';
+                const items = j.items || [];
+                if (items.length) {
+                    h += '<ul class="mb-0 mt-1" style="font-size:.78rem;">' + items.slice(0, 20).map(it => '<li>' + esc(it.id) + ' — ' + esc(it.judul) +
+                        ' <span class="text-muted">(' + esc(it.tanggal || '') + (it.penerima ? ', ' + esc(it.penerima) + ' penerima' : '') + ')</span>' + (it.status ? ' <em>' + esc(it.status) + '</em>' : '') + '</li>').join('') +
+                        (items.length > 20 ? '<li>… dan ' + esc(items.length - 20) + ' lainnya</li>' : '') + '</ul>';
+                }
+                h += '</div>';
+            });
+            otmEl('otm_hasil').innerHTML = h + '</div>';
+        }
+
+        function simulasiOtomasi() {
+            otmEl('otm_hasil').innerHTML = '<div class="text-primary mt-3"><span class="spinner-border spinner-border-sm me-2"></span>Menghitung...</div>';
+            srv.withSuccessHandler(function(res) { renderHasilOtomasi(res, true); }).jalankanOtomasiSekarang(true);
+        }
+
+        function jalankanOtomasiSekarang() {
+            Swal.fire({ title: 'Jalankan sekarang?', text: 'Semua yang jatuh tempo untuk jenis yang saklarnya hidup akan LANGSUNG dikirim.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Ya, jalankan', cancelButtonText: 'Batal' }).then(r => {
+                if (!r.isConfirmed) return;
+                Swal.fire({ title: 'Menjalankan...', html: 'Mohon tunggu, jangan menutup halaman.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                srv.withSuccessHandler(function(res) {
+                    Swal.close(); renderHasilOtomasi(res, false); if (res && res.success) loadOtomasi();
+                }).jalankanOtomasiSekarang(false);
+            });
+        }
+
+        function pasangPemicu() {
+            srv.withSuccessHandler(function(res) { Swal.fire({ title: res.success ? 'Berhasil' : 'Belum berhasil', text: res.message, icon: res.success ? 'success' : 'warning' }); loadOtomasi(); }).pasangPemicuOtomasi();
+        }
+        function lepasPemicu() {
+            Swal.fire({ title: 'Lepas pemicu?', text: 'Otomasi tidak akan berjalan sampai pemicu dipasang lagi (saklar tidak berubah).', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, lepas', cancelButtonText: 'Batal' }).then(r => {
+                if (r.isConfirmed) srv.withSuccessHandler(function(res) { Swal.fire({ title: res.success ? 'Selesai' : 'Gagal', text: res.message, icon: res.success ? 'success' : 'error' }); loadOtomasi(); }).lepasPemicuOtomasi();
+            });
+        }
+
+        // ══════════════════════════════════════
+        // LOG SISTEM (khusus Admin; server menolak selain Admin)
+        // ══════════════════════════════════════
+        function loadLogSistem() {
+            const jenis = document.getElementById('log_jenis').value;
+            const limit = parseInt(document.getElementById('log_limit').value) || 200;
+            document.getElementById('log-thead').innerHTML = '';
+            document.getElementById('log-tbody').innerHTML = '<tr><td class="text-center text-primary py-4"><span class="spinner-border spinner-border-sm me-2"></span>Memuat...</td></tr>';
+            srv.withSuccessHandler(function(res) { renderLogSistem(res); }).getLogSistem(jenis, limit);
+        }
+
+        function renderLogSistem(res) {
+            const th = document.getElementById('log-thead'), tb = document.getElementById('log-tbody');
+            if (!res || !res.success) {
+                th.innerHTML = '';
+                tb.innerHTML = '<tr><td class="text-center text-danger py-4">' + esc((res && res.message) || 'Gagal memuat log.') + '</td></tr>';
+                return;
+            }
+            if (!res.rows.length) {
+                th.innerHTML = '';
+                tb.innerHTML = '<tr><td class="text-center text-muted py-4">Belum ada catatan.</td></tr>';
+                return;
+            }
+            th.innerHTML = '<tr>' + res.headers.map(h => '<th style="text-align:center;">' + esc(h) + '</th>').join('') + '</tr>';
+            tb.innerHTML = res.rows.map(r => '<tr>' + r.map(c => '<td style="font-size:.78rem;word-break:break-word;">' + esc(c) + '</td>').join('') + '</tr>').join('');
+        }
+
+        function bersihkanCache() {
+            Swal.fire({
+                title: 'Bersihkan cache data?',
+                text: 'Data akan dibaca ulang langsung dari Spreadsheet. Gunakan setelah mengedit Spreadsheet secara manual.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, bersihkan',
+                cancelButtonText: 'Batal'
+            }).then(r => {
+                if (r.isConfirmed) srv.withSuccessHandler(function(res) {
+                    Swal.fire({ title: res.success ? 'Selesai' : 'Gagal', text: res.message, icon: res.success ? 'success' : 'error' });
+                }).bersihkanCacheData();
+            });
+        }
+
+        function isiHijriyahLama() {
+            Swal.fire({
+                title: 'Isi tanggal Hijriyah data lama?',
+                text: 'Hanya sel Hijriyah yang masih kosong yang diisi (Umm al-Qura). Isian yang sudah ada tidak diubah.',
+                icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, isi', cancelButtonText: 'Batal'
+            }).then(r => {
+                if (!r.isConfirmed) return;
+                Swal.fire({ title: 'Memproses...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
+                srv.withSuccessHandler(function(res) {
+                    Swal.fire({ title: res.success ? 'Selesai' : 'Gagal', text: res.message, icon: res.success ? 'success' : 'error' });
+                }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).isiHijriyahDataLama();
+            });
+        }
+
+        // ══════════════════════════════════════
+        // LOGOUT
+        // ══════════════════════════════════════
+        function logoutCustom() {
+            Swal.fire({
+                title: 'Keluar Akun?',
+                text: 'Sesi Anda akan ditutup.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Keluar',
+                cancelButtonText: 'Batal'
+            }).then(r => {
+                if (r.isConfirmed) forceLogout();
+            });
+        }
+
+        function formatTanggalIndo24(str) {
+            if (!str || str === '-') return '-';
+            const blnIndo = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const hariIndo = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            const blnEng = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+            // Deteksi cerdas teks tanggal seperti: "25 Jun 2026, 10:00"
+            let m = str.match(/(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})(?:[,\s]+(\d{1,2}):(\d{2}))?/);
+            let dt;
+            if (m) {
+                let day = parseInt(m[1]);
+                let monthStr = m[2].toLowerCase().substring(0, 3);
+                let monthIdx = blnEng.indexOf(monthStr);
+                if (monthIdx === -1) {
+                    const blnIndoSub = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
+                    monthIdx = blnIndoSub.indexOf(monthStr);
+                }
+                let year = parseInt(m[3]);
+                let hours = m[4] ? parseInt(m[4]) : 0;
+                let minutes = m[5] ? parseInt(m[5]) : 0;
+                dt = new Date(year, Math.max(0, monthIdx), day, hours, minutes);
+            } else {
+                dt = new Date(str);
+            }
+
+            if (isNaN(dt.getTime())) return str; // Kembalikan teks asli jika string tidak lazim
+
+            const hari = hariIndo[dt.getDay()];
+            const tgl = dt.getDate();
+            const bln = blnIndo[dt.getMonth()];
+            const thn = dt.getFullYear();
+            const jam = dt.getHours().toString().padStart(2, '0');
+            const mnt = dt.getMinutes().toString().padStart(2, '0');
+
+            return `${hari}, ${tgl} ${bln} ${thn} — ${jam}:${mnt} WIB`;
+        }
+
+        function promptUploadBukti(id) {
+            Swal.fire({
+                title: 'Unggah Bukti / Laporan',
+                input: 'file',
+                inputAttributes: {
+                    accept: 'application/pdf,image/*'
+                },
+                showCancelButton: true,
+                confirmButtonText: 'Unggah',
+                showLoaderOnConfirm: true,
+                preConfirm: (file) => {
+                    if (!file) return Swal.showValidationMessage('Pilih file terlebih dahulu!');
+                    return new Promise((resolve) => {
+                        const reader = new FileReader();
+                        reader.onload = (e) => resolve({
+                            base64: e.target.result.split(',')[1],
+                            mime: file.type,
+                            name: file.name
+                        });
+                        reader.readAsDataURL(file);
+                    });
+                }
+            }).then(res => {
+                if (res.isConfirmed) {
+                    Swal.fire({
+                        title: 'Mengunggah ke Drive...',
+                        allowOutsideClick: false,
+                        didOpen: () => Swal.showLoading()
+                    });
+                    srv.withSuccessHandler(out => {
+                        if (out.success) {
+                            Swal.fire('Berhasil!', out.message, 'success');
+                            loadTabelSuratTugasMonitoring();
+                        } else Swal.fire('Gagal!', out.message, 'error');
+                    }).uploadBuktiLaporanST(id, res.value);
+                }
+            });
+        }
+
+        function kirimPengingatLaporan(id) {
+            const email = document.getElementById('st_email_target_' + id)?.value?.trim() || '';
+            if (!email || !email.includes('@')) {
+                return Swal.fire('Perhatian', 'Email tujuan tidak valid!', 'warning');
+            }
+
+            const rs = (typeof _rawStm !== 'undefined' ? _rawStm : []).find(x => x.id === id) || {};
+            const semua = {};
+            String(rs.pesertaEmail || '').split('|').concat([email]).forEach(e => { e = String(e).trim().toLowerCase(); if (e.indexOf('@') !== -1) semua[e] = true; });
+            const jml = Object.keys(semua).length;
+            Swal.fire({
+                title: 'Kirim Email Tagihan?',
+                html: 'Email berisi tombol <b>form laporan</b> akan dikirim ke <b>' + jml + ' penerima</b> (setiap peserta dengan tautan pribadinya, ditambah peminta: ' + esc(email) + ').',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Kirim'
+            }).then(r => {
+                if (r.isConfirmed) {
+                    Swal.fire({
+                        title: 'Mengirim Email...',
+                        didOpen: () => Swal.showLoading()
+                    });
+                    srv
+                        .withSuccessHandler(out => {
+                            if (out.success) {
+                                Swal.fire('Terkirim', out.message, 'success');
+                                loadTabelSuratTugasMonitoring(); // refresh
+                            } else {
+                                Swal.fire('Gagal', out.message, 'error');
+                            }
+                        })
+                        .kirimEmailPengingatLaporan(id, email); // <-- kirim email baru
+                }
+            });
+        }
+
+        function togglePeranLain(el) {
+            if (el.value === 'Lainnya') {
+                document.getElementById('st_peran_lain').style.display = 'block';
+                document.getElementById('st_peran_lain').required = true;
+            } else {
+                document.getElementById('st_peran_lain').style.display = 'none';
+                document.getElementById('st_peran_lain').required = false;
+            }
+        }
+
+        // ================== DASHBOARD SURAT TUGAS ==================
+
+        function filterDashST() {
+            const q = (document.getElementById('dash_st_search') || {}).value?.toLowerCase() || '';
+            const fSt = (document.getElementById('dash_st_filter_status') || {}).value?.toLowerCase() || '';
+            const fBln = parseInt((document.getElementById('dash_st_filter_bulan') || {}).value || '0') || 0;
+            const fThn = (document.getElementById('dash_st_filter_tahun') || {}).value || '';
+
+            return _rawStDash.filter(d => {
+                if (q && !d.judul.toLowerCase().includes(q) && !d.id.toLowerCase().includes(q)) return false;
+                if (fSt && (d.statusPenugasan || '').toLowerCase() !== fSt) return false;
+                if (fBln || fThn) {
+                    const dt = new Date(d.tglMulai);
+                    if (!isNaN(dt)) {
+                        if (fBln && (dt.getMonth() + 1) !== fBln) return false;
+                        if (fThn && dt.getFullYear().toString() !== fThn) return false;
+                    }
+                }
+                return true;
+            });
+        }
+
+        function renderTabelDashST(data) {
+            const tb = document.getElementById('tabel-dashboard-st');
+            tb.innerHTML = '';
+            if (!data || !data.length) {
+                tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada data Surat Tugas.</td></tr>';
+                return;
+            }
+            data.forEach(r => {
+                tb.innerHTML += `<tr>
+      <td><span class="badge bg-light text-secondary border fw-semibold" style="font-size:.7rem;">${esc(r.id)}</span>${r.nomor?'<br><small class="text-info" style="font-size:.68rem;">'+esc(r.nomor)+'</small>':''}</td>
+      <td style="font-size:.82rem;font-weight:500;">${esc(r.judul)}</td>
+      <td style="font-size:.78rem;">${esc(rentangTugas(r))}</td>
+      <td style="font-size:.78rem;">${esc(r.tempat || '-')}</td>
+      <td style="font-size:.78rem;">${esc(r.pemintaNama || '-')}</td>
+      <td class="text-center"><span class="badge bg-secondary bg-opacity-50 text-dark">${esc(r.jumlahPeserta)}</span></td>
+      <td>${badgeStatusST(r.statusPenugasan)}</td>
+    </tr>`;
+            });
+        }
+
+        function loadTabelSuratTugasDashboard() {
+            const tb = document.getElementById('tabel-dashboard-st');
+            tb.innerHTML = skelBaris(7);
+            srv
+                .withSuccessHandler(function(list) {
+                    _rawStDash = list || [];
+                    populateDashSTYearFilters();
+                    renderPage('dash_st');
+                })
+                .getListSuratTugasForDashboard();
+        }
+
+        function populateDashSTYearFilters() {
+            const years = new Set();
+            _rawStDash.forEach(r => {
+                if (r.tglMulai) {
+                    const d = new Date(r.tglMulai);
+                    if (!isNaN(d)) years.add(d.getFullYear());
+                }
+            });
+            const sorted = [...years].sort((a, b) => b - a);
+            const el = document.getElementById('dash_st_filter_tahun');
+            if (!el) return;
+            const cur = el.value;
+            while (el.options.length > 1) el.remove(1);
+            sorted.forEach(y => el.add(new Option(y, y)));
+            if (cur) el.value = cur;
+        }
+
+        function formatDateToInput(dateStr) {
+            if (!dateStr || dateStr === '-') return '';
+            const d = new Date(dateStr);
+            if (isNaN(d.getTime())) return '';
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return year + '-' + month + '-' + day;
+        }
+
+
+        // ============================================================
+        // SURAT TUGAS PANITIA - INPUT
+        // ============================================================
+
+        let stpPesertaCounter = 0;
+
+        /*function tambahBarisPesertaSTP(nama = '', nik = '', tugas = '') {
+            stpPesertaCounter++;
+            const tbody = document.getElementById('stp_peserta_body');
+            const tr = document.createElement('tr');
+            tr.id = 'stp_row_' + stpPesertaCounter;
+            tr.innerHTML = `
+    <td class="text-center">${stpPesertaCounter}</td>
+    <td>
+      <select class="form-select form-select-sm stp-peserta-select" style="width:100%;" onchange="stpAutoLookup(this, ${stpPesertaCounter})">
+        <option value="">-- Pilih Pegawai --</option>
+      </select>
+    </td>
+    <td><input type="text" class="form-control form-control-sm" id="stp_nik_${stpPesertaCounter}" value="${nik}" readonly></td>
+    <td><input type="text" class="form-control form-control-sm" id="stp_tugas_${stpPesertaCounter}" value="${tugas}" placeholder="Isi tugas"></td>
+    <td class="text-center">
+      <button type="button" class="btn btn-xs btn-outline-danger" onclick="hapusBarisPesertaSTP(${stpPesertaCounter})">
+        <i class="bi bi-trash"></i>
+      </button>
+    </td>
+  `;
+            tbody.appendChild(tr);
+
+            // Isi dropdown select2 untuk baris ini
+            const sel = tr.querySelector('.stp-peserta-select');
+            if (sel) {
+                $(sel).select2({
+                    placeholder: "Cari nama pegawai...",
+                    allowClear: true,
+                    width: '100%'
+                });
+                // Isi opsi dari _daftarPegawai
+                _daftarPegawai.forEach(p => {
+                    sel.add(new Option(p.nama + (p.keterangan ? ' (' + p.keterangan + ')' : ''), p.nama));
+                });
+                if (nama) {
+                    $(sel).val(nama).trigger('change');
+                }
+            }
+        }*/
+
+        function tambahBarisPesertaSTP(nama = '', nik = '', tugasStr = '') {
+  stpPesertaCounter++;
+  const rowId = stpPesertaCounter;
+  const tbody = document.getElementById('stp_peserta_body');
+  const tr = document.createElement('tr');
+  tr.id = 'stp_row_' + rowId;
+  tr.innerHTML = `
+    <td class="text-center">${rowId}</td>
+    <td>
+      <select class="form-select form-select-sm stp-peserta-select" style="width:100%;" onchange="stpAutoLookup(this, ${rowId})">
+        <option value="">-- Pilih Pegawai --</option>
+      </select>
+    </td>
+    <td><input type="text" class="form-control form-control-sm" id="stp_nik_${rowId}" value="${nik}" readonly></td>
+    <td>
+      <select class="form-select form-select-sm stp-tugas-select" id="stp_tugas_${rowId}" multiple style="width:100%;"></select>
+      <input type="text" class="form-control form-control-sm mt-1" id="stp_tugas_lain_${rowId}" placeholder="Tulis tugas lainnya..." style="display:none;">
+    </td>
+    <td class="text-center">
+      <button type="button" class="btn btn-xs btn-outline-danger" onclick="hapusBarisPesertaSTP(${rowId})">
+        <i class="bi bi-trash"></i>
+      </button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+
+  // Dropdown Peserta (sudah ada sebelumnya)
+  const sel = tr.querySelector('.stp-peserta-select');
+  if (sel) {
+    $(sel).select2({ placeholder: "Cari nama pegawai...", allowClear: true, width: '100%',dropdownAutoWidth: false});
+    _daftarPegawai.forEach(p => {
+      sel.add(new Option(p.nama + (p.keterangan ? ' (' + p.keterangan + ')' : ''), p.nama));
+    });
+    if (nama) $(sel).val(nama).trigger('change');
+  }
+
+  // ===== Dropdown Tugas (multi-select) =====
+  const tugasSel = tr.querySelector('.stp-tugas-select');
+  const lainInput = document.getElementById('stp_tugas_lain_' + rowId);
+
+  STP_TUGAS_OPTIONS.forEach(opt => tugasSel.add(new Option(opt, opt)));
+  tugasSel.add(new Option('Isi lainnya sendiri...', '__lain__'));
+
+  $(tugasSel).select2({ placeholder: "Pilih satu atau lebih tugas...", width: '100%' ,dropdownAutoWidth: false});
+
+  // Prefill saat edit: pisahkan mana yang match opsi baku, mana yang custom
+  if (tugasStr) {
+    const parts = tugasStr.split(',').map(s => s.trim()).filter(Boolean);
+    const matched = [];
+    const customParts = [];
+    parts.forEach(p => {
+      const found = STP_TUGAS_OPTIONS.find(opt => opt.toLowerCase() === p.toLowerCase());
+      if (found) matched.push(found);
+      else customParts.push(p);
+    });
+    if (customParts.length > 0) {
+      matched.push('__lain__');
+      lainInput.style.display = 'block';
+      lainInput.value = customParts.join(', ');
+    }
+    $(tugasSel).val(matched).trigger('change');
+  }
+
+  // Toggle input custom saat "Isi lainnya sendiri" dipilih/dibatalkan
+  $(tugasSel).on('change', function () {
+    const vals = $(this).val() || [];
+    if (vals.includes('__lain__')) {
+      lainInput.style.display = 'block';
+    } else {
+      lainInput.style.display = 'none';
+      lainInput.value = '';
+    }
+  });
+}
+
+        function stpAutoLookup(el, rowId) {
+            const nama = el.value;
+            const nikField = document.getElementById('stp_nik_' + rowId);
+            if (nama && _daftarPegawai) {
+                const found = _daftarPegawai.find(p => p.nama === nama);
+                if (found) {
+                    nikField.value = found.nik || '';
+                } else {
+                    nikField.value = '';
+                }
+            } else {
+                nikField.value = '';
+            }
+        }
+
+        function hapusBarisPesertaSTP(rowId) {
+            const row = document.getElementById('stp_row_' + rowId);
+            if (row && document.getElementById('stp_peserta_body').children.length > 1) {
+                row.remove();
+                // Renumber
+                const rows = document.querySelectorAll('#stp_peserta_body tr');
+                rows.forEach((tr, idx) => {
+                    tr.children[0].textContent = idx + 1;
+                });
+            } else {
+                Swal.fire('Perhatian', 'Minimal 1 peserta harus diisi.', 'warning');
+            }
+        }
+
+        function resetFormSuratTugasPanitia() {
+            document.getElementById('formSuratTugasPanitia').reset();
+            document.getElementById('stp_edit_id').value = '';
+            document.getElementById('stp_bahasa').value = 'ID'; // ← tambahkan
+            document.getElementById('btn-simpan-stp').innerHTML = '<i class="bi bi-send-check me-2"></i>Simpan Surat Tugas Panitia';
+            // Kosongkan tabel peserta
+            document.getElementById('stp_peserta_body').innerHTML = '';
+            stpPesertaCounter = 0;
+            // Tambah baris kosong default
+            tambahBarisPesertaSTP();
+            // Reset select2
+            $('#stp_pejabat_select').val('').trigger('change');
+        }
+
+        function handleFormSuratTugasPanitia(e) {
+            e.preventDefault();
+            const editId = document.getElementById('stp_edit_id').value;
+            const nomor = document.getElementById('stp_nomor').value.trim();
+            const tglSurat = document.getElementById('stp_tgl_surat').value;
+            const pejabatVal = document.getElementById('stp_pejabat_select').value;
+            const judul = document.getElementById('stp_judul').value.trim();
+            const tglMulai = document.getElementById('stp_tgl_mulai').value;
+            const tglSelesai = document.getElementById('stp_tgl_selesai').value;
+            const tempat = document.getElementById('stp_tempat').value.trim();
+
+            if (!pejabatVal) return Swal.fire('Perhatian', 'Pilih pejabat pemberi tugas!', 'warning');
+            if (!judul) return Swal.fire('Perhatian', 'Judul penugasan wajib diisi!', 'warning');
+            if (!tglMulai || !tglSelesai) return Swal.fire('Perhatian', 'Tanggal mulai dan selesai wajib diisi!', 'warning');
+
+            const parts = pejabatVal.split('|');
+            const pejabatNik = parts[0] || '';
+            const pejabatNama = parts[1] || '';
+            const pejabatJabatan = parts[2] || '';
+
+            // Kumpulkan data peserta
+            /*const rows = document.querySelectorAll('#stp_peserta_body tr');
+            let pesertaNama = [],
+                pesertaNik = [],
+                pesertaTugas = [];
+            let valid = true;
+            rows.forEach(tr => {
+                const sel = tr.querySelector('.stp-peserta-select');
+                const nikInput = tr.querySelector('input[id^="stp_nik_"]');
+                const tugasInput = tr.querySelector('input[id^="stp_tugas_"]');
+                if (sel) {
+                    const nama = sel.value;
+                    if (!nama) {
+                        valid = false;
+                        return;
+                    }
+                    pesertaNama.push(nama);
+                    pesertaNik.push(nikInput ? nikInput.value : '');
+                    pesertaTugas.push(tugasInput ? tugasInput.value : '');
+                }
+            });
+            if (!valid) return Swal.fire('Perhatian', 'Pastikan semua baris peserta sudah diisi nama!', 'warning');
+            if (pesertaNama.length === 0) return Swal.fire('Perhatian', 'Tambahkan minimal 1 peserta!', 'warning');*/
+
+            const rows = document.querySelectorAll('#stp_peserta_body tr');
+let pesertaNama = [], pesertaNik = [], pesertaTugas = [];
+let valid = true;
+rows.forEach(tr => {
+  const sel = tr.querySelector('.stp-peserta-select');
+  const nikInput = tr.querySelector('input[id^="stp_nik_"]');
+  const tugasSel = tr.querySelector('.stp-tugas-select');
+  const rowIdMatch = tr.id.match(/stp_row_(\d+)/);
+  const rowId = rowIdMatch ? rowIdMatch[1] : null;
+
+  if (sel) {
+    const nama = sel.value;
+    if (!nama) { valid = false; return; }
+    pesertaNama.push(nama);
+    pesertaNik.push(nikInput ? nikInput.value : '');
+
+    // ===== Gabungkan tugas terpilih =====
+    let tugasVals = ($(tugasSel).val() || []).filter(v => v !== '__lain__');
+    const lainInput = document.getElementById('stp_tugas_lain_' + rowId);
+    if (($(tugasSel).val() || []).includes('__lain__') && lainInput && lainInput.value.trim()) {
+      tugasVals.push(lainInput.value.trim());
+    }
+    pesertaTugas.push(tugasVals.join(', '));
+  }
+});
+if (!valid) return Swal.fire('Perhatian', 'Pastikan semua baris peserta sudah diisi nama!', 'warning');
+if (pesertaNama.length === 0) return Swal.fire('Perhatian', 'Tambahkan minimal 1 peserta!', 'warning');
+
+            const payload = {
+                nomor,
+                tglSurat,
+                hijri: hijriKumpul({ tgl_surat: 'stp_tgl_surat', tgl_mulai: 'stp_tgl_mulai', tgl_selesai: 'stp_tgl_selesai' }),
+                pejabatNik,
+                pejabatNama,
+                pejabatJabatan,
+                judul,
+                tglMulai,
+                tglSelesai,
+                tempat,
+                pesertaNama: pesertaNama.join('|'),
+                pesertaNik: pesertaNik.join('|'),
+                pesertaTugas: pesertaTugas.join('|'),
+                jumlahPeserta: pesertaNama.length,
+                bahasa: document.getElementById('stp_bahasa').value // ← tambahkan
+            };
+
+            const btn = document.getElementById('btn-simpan-stp');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menyimpan...';
+
+            if (editId) {
+                srv
+                    .withSuccessHandler(function(res) {
+                        btn.disabled = false;
+                        if (res.success) {
+                            Swal.fire('Berhasil!', res.message, 'success');
+                            resetFormSuratTugasPanitia();
+                            loadTabelSuratTugasPanitia();
+                        } else {
+                            Swal.fire('Gagal!', res.message, 'error');
+                            btn.innerHTML = '<i class="bi bi-save me-2"></i>Update Surat Tugas Panitia';
+                        }
+                    })
+                    .updateDataSuratTugasPanitia(editId, payload);
+            } else {
+                srv
+                    .withSuccessHandler(function(res) {
+                        btn.disabled = false;
+                        if (res.success) {
+                            Swal.fire('Berhasil!', res.message, 'success');
+                            resetFormSuratTugasPanitia();
+                            loadTabelSuratTugasPanitia();
+                        } else {
+                            Swal.fire('Gagal!', res.message, 'error');
+                            btn.innerHTML = '<i class="bi bi-send-check me-2"></i>Simpan Surat Tugas Panitia';
+                        }
+                    })
+                    .simpanDataSuratTugasPanitia(payload);
+            }
+        }
+
+        // ============================================================
+        // SURAT TUGAS PANITIA - DAFTAR / TABEL
+        // ============================================================
+
+        function loadTabelSuratTugasPanitia() {
+            document.getElementById('tabel-stp').innerHTML = skelBaris(7);
+            srv.swr
+                .withSuccessHandler(function(list) {
+                    _rawStp = list || [];
+                    renderPage('stp');
+                })
+                .getListSuratTugasPanitia();
+        }
+
+        function renderTabelStp(data) {
+            const tb = document.getElementById('tabel-stp');
+            tb.innerHTML = '';
+            if (!data || !data.length) {
+                tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada data Surat Tugas Panitia.</td></tr>';
+                return;
+            }
+            data.forEach(r => {
+                const status = r.status || 'Direncanakan';
+                const stClass = status === 'Tergenerate' ? 'badge-tergenerate' :
+                    status === 'Selesai' ? 'badge-selesai' :
+                    status === 'Batal' ? 'badge-batal' : 'badge-direncanakan';
+                tb.innerHTML += `<tr>
+      <td>
+        <span class="badge bg-light text-secondary border fw-semibold" style="font-size:.7rem;">${esc(r.id)}</span>
+        ${r.nomor ? '<br><small class="text-info" style="font-size:.68rem;">'+esc(r.nomor)+'</small>' : ''}
+      </td>
+        <td style="font-size:.82rem;font-weight:500;">${esc(r.judul)}${(r.rapatTerkait && r.rapatTerkait.length) ? '<br><span class="text-success" style="font-size:.68rem;"><i class="bi bi-link-45deg"></i> Rapat terkait: '+r.rapatTerkait.map(esc).join(', ')+'</span>' : ''}
+    <br><span class="badge bg-light text-dark border" style="font-size:.65rem;">${esc(r.bahasa === 'EN' ? '🇬🇧 English' : '🇮🇩 Indonesia')}</span>
+  </td>
+      <td style="font-size:.78rem;">${esc(formatTanggalIndo24(r.tglMulai))} s/d ${esc(formatTanggalIndo24(r.tglSelesai))}</td>
+      <td style="font-size:.78rem;">${esc(r.pejabatNama || '-')}</td>
+      <td class="text-center"><span class="badge bg-secondary bg-opacity-50 text-dark">${esc(r.jumlahPeserta)}</span></td>
+      <td class="text-center"><span class="badge-status ${esc(stClass)}">${esc(status)}</span></td>
+      <td class="text-center">
+        <div class="d-flex gap-1 justify-content-center flex-wrap">
+          ${r.urlDocs ? `<a href="${safeUrl(r.urlDocs)}" target="_blank" class="btn btn-xs btn-primary" title="Docs"><i class="bi bi-file-word"></i></a>` : `<button class="btn btn-xs btn-outline-primary" onclick="generateStpDocs(${jsArg(r.id)})" title="Generate Docs"><i class="bi bi-file-word"></i></button>`}
+          ${r.urlPdf ? `<a href="${safeUrl(r.urlPdf)}" target="_blank" class="btn btn-xs btn-danger" title="PDF"><i class="bi bi-file-pdf"></i></a>` : `<button class="btn btn-xs btn-outline-danger" onclick="generateStpPdf(${jsArg(r.id)})" title="Generate PDF"><i class="bi bi-file-pdf"></i></button>`}
+          <button class="btn btn-xs btn-outline-info" title="Detail" onclick="viewDetailStp(${jsArg(r.id)})"><i class="bi bi-eye"></i></button>
+          <button class="btn btn-xs btn-outline-warning" title="Edit" onclick="editStp(${jsArg(r.id)})"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-xs btn-outline-secondary" title="Gandakan (salin sebagai surat tugas panitia baru)" aria-label="Gandakan surat tugas panitia" onclick="gandakanStp(${jsArg(r.id)})"><i class="bi bi-copy"></i></button>
+          <button class="btn btn-xs btn-outline-danger" title="Hapus" onclick="hapusStp(${jsArg(r.id)})"><i class="bi bi-trash"></i></button>
+        </div>
+      </td>
+    </tr>`;
+            });
+        }
+
+        // Fungsi generate untuk ST Panitia (sama seperti ST biasa, tapi dengan template panitia)
+        function generateStpDocs(id) { stpKonfirmasiGenerate(id, 'docs', 'Docs'); }
+
+        function generateStpPdf(id) { stpKonfirmasiGenerate(id, 'pdf', 'PDF'); }
+
+        function stpKonfirmasiGenerate(id, format, label) {
+            const r = (_rawStp || []).find(x => x.id === id) || {};
+            konfirmasiGenerate({
+                jenis: 'Surat Tugas Panitia', judul: r.judul || id, format: format,
+                rincian: [['ID', id], ['Bahasa', r.bahasa === 'EN' ? 'English' : 'Indonesia'], ['Penandatangan', r.pejabatNama || ''], ['Jumlah peserta', r.jumlahPeserta ? r.jumlahPeserta + ' orang' : '']]
+            }).then(function (ok) { if (ok) stpJalankanGenerate(id, format, label); });
+        }
+
+        function stpJalankanGenerate(id, format, label) {
+            Swal.fire({
+                title: 'Generate ' + label + '...',
+                didOpen: () => Swal.showLoading()
+            });
+            srv
+                .withSuccessHandler(res => {
+                    if (res.success) {
+                        Swal.fire('Berhasil', res.message, 'success').then(() => window.open(format === 'pdf' ? res.urlPdf : res.urlDocs, '_blank'));
+                        loadTabelSuratTugasPanitia();
+                    } else Swal.fire('Gagal', res.message, 'error');
+                })
+                .generateDokumenStp(id, format);
+        }
+
+        function viewDetailStp(id) {
+            const r = _rawStp.find(x => x.id === id);
+            if (!r) return;
+            const peserta = (r.pesertaNama || '').split('|');
+            const nik = (r.pesertaNik || '').split('|');
+            const tugas = (r.pesertaTugas || '').split('|');
+            let tabelPeserta = peserta.map((n, i) => `<tr><td>${esc(i+1)}</td><td>${esc(n)}</td><td>${esc(nik[i]||'-')}</td><td>${esc(tugas[i]||'-')}</td></tr>`).join('');
+            document.getElementById('modal-st-detail-body').innerHTML = `
+    <div class="detail-label">Judul</div><div class="detail-value">${esc(r.judul)}</div>
+    <div class="detail-label">Tanggal</div><div class="detail-value">${esc(formatTanggalIndo24(r.tglMulai))} s/d ${esc(formatTanggalIndo24(r.tglSelesai))}</div>
+    <div class="detail-label">Tempat</div><div class="detail-value">${esc(r.tempat||'-')}</div>
+    <div class="detail-label">Pejabat</div><div class="detail-value">${esc(r.pejabatNama||'-')} (${esc(r.pejabatJabatan||'-')})</div>
+    <div class="detail-label">Peserta</div>
+    <table class="table table-sm"><thead><tr><th>No</th><th>Nama</th><th>NIK</th><th>Tugas</th></tr></thead>
+    <tbody>${tabelPeserta}</tbody></table>`;
+            new bootstrap.Modal(document.getElementById('modalDetailST')).show();
+        }
+
+        function editStp(id) {
+            const r = _rawStp.find(x => x.id === id);
+            if (!r) return Swal.fire('Error', 'Data tidak ditemukan', 'error');
+            document.getElementById('stp_edit_id').value = r.id;
+            document.getElementById('stp_nomor').value = r.nomor || '';
+            document.getElementById('stp_tgl_surat').value = formatDateToInput(r.tglSurat);
+            document.getElementById('stp_judul').value = r.judul || '';
+            document.getElementById('stp_tgl_mulai').value = formatDateToInput(r.tglMulai);
+            document.getElementById('stp_tgl_selesai').value = formatDateToInput(r.tglSelesai);
+            hijriIsi('stp_tgl_surat', r.hijri && r.hijri.tgl_surat);
+            hijriIsi('stp_tgl_mulai', r.hijri && r.hijri.tgl_mulai);
+            hijriIsi('stp_tgl_selesai', r.hijri && r.hijri.tgl_selesai);
+            document.getElementById('stp_tempat').value = r.tempat || '';
+            document.getElementById('stp_bahasa').value = r.bahasa || 'ID'; // tambahkan di dalam editStp()
+
+            let pjVal = '';
+            const pjSel = document.getElementById('stp_pejabat_select');
+            for (let i = 0; i < pjSel.options.length; i++) {
+                if (pjSel.options[i].value === ((r.pejabatNik || '') + '|' + (r.pejabatNama || '') + '|' + (r.pejabatJabatan || '')) ||
+                    (r.pejabatNik && pjSel.options[i].value.startsWith(r.pejabatNik + '|'))) {
+                    pjVal = pjSel.options[i].value;
+                    break;
+                }
+            }
+            $(pjSel).val(pjVal).trigger('change');
+
+            document.getElementById('stp_peserta_body').innerHTML = '';
+            stpPesertaCounter = 0;
+            const namaArr = (r.pesertaNama || '').split('|');
+            const nikArr = (r.pesertaNik || '').split('|');
+            const tugasArr = (r.pesertaTugas || '').split('|');
+            namaArr.forEach((n, i) => tambahBarisPesertaSTP(n, nikArr[i] || '', tugasArr[i] || ''));
+
+            document.getElementById('btn-simpan-stp').innerHTML = '<i class="bi bi-save me-2"></i>Update Surat Tugas Panitia';
+            switchMenu('st-panitia-input', document.querySelector('.sidebar .nav-link[onclick*="st-panitia-input"]'));
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        }
+
+        function hapusStp(id) {
+            konfirmasiHapus({ jenis: 'Surat Tugas Panitia', nama: khNama('stp', id, 'judul') || id }).then(r => {
+                if (r.isConfirmed) {
+                    srv.withSuccessHandler(res => {
+                        if (res.success) {
+                            Swal.fire('Dihapus!', res.message, 'success');
+                            loadTabelSuratTugasPanitia();
+                        } else Swal.fire('Gagal!', res.message, 'error');
+                    }).hapusDataSuratTugasPanitia(id);
+                }
+            });
+        }
+
+
+        function filterStp() {
+            const q = (document.getElementById('stp_search') || {}).value?.toLowerCase() || '';
+            const fSt = (document.getElementById('stp_filter_status') || {}).value?.toLowerCase() || '';
+            return _rawStp.filter(d => {
+                if (q && !d.judul.toLowerCase().includes(q) && !d.id.toLowerCase().includes(q)) return false;
+                if (fSt && (d.status || '').toLowerCase() !== fSt) return false;
+                return true;
+            });
+        }
+</script>

@@ -1,0 +1,100 @@
+    <script>
+    // ══════════ TOMBOL RESET FILTER (seragam di semua menu) ══════════
+    // Menghapus semua pilihan filter pada satu bar filter, kembali ke halaman 1,
+    // lalu memuat ulang data dari server (bila menu punya fungsi muat ulang).
+    (function () {
+        // ids: kontrol filter | pg: kunci paginasi | reload: nama fungsi muat ulang
+        var FR_GRUP = [
+            { ids: ['dash_filter_bulan', 'dash_filter_tahun', 'dash_filter_status', 'dash_filter_tipe', 'dash_search'], pg: 'dash', reload: 'loadDashboardData' },
+            { ids: ['dash_st_filter_bulan', 'dash_st_filter_tahun', 'dash_st_filter_status', 'dash_st_search'], pg: 'dash_st', reload: 'loadTabelSuratTugasDashboard' },
+            { ids: ['inp_filter_bulan', 'inp_filter_tahun', 'inp_filter_status', 'inp_filter_tipe', 'inp_search'], pg: 'inp', reload: 'loadTabelInput' },
+            { ids: ['gen_search', 'gen_filter_berkas', 'gen_filter_email'], pg: 'gen', reload: 'loadTabelGenerateBerkas' },
+            { ids: ['kal_search', 'kal_filter_status'], pg: 'kal', reload: 'loadTabelKalender' },
+            { ids: ['ntl_search'], pg: 'ntl', reload: 'loadTabelNotulen' },
+            { ids: ['pgw_search'], pg: 'pgw', reload: 'loadTabelPegawai' },
+            { ids: ['pjb_search'], pg: 'pjb', reload: 'loadTabelPejabat' },
+            { ids: ['usr_search'], pg: 'usr', reload: 'loadTabelUser' },
+            { ids: ['sti_filter_status', 'sti_search', 'sti_filter_bulan', 'sti_filter_tahun'], pg: 'sti', reload: 'loadTabelSuratTugasInput' },
+            { ids: ['stg_search', 'stg_filter_gen', 'stg_filter_bulan', 'stg_filter_tahun'], pg: 'stg', reload: 'loadTabelSuratTugasGenerate' },
+            { ids: ['stm_search', 'stm_filter_email', 'stm_filter_reminder', 'stm_filter_bulan', 'stm_filter_tahun'], pg: 'stm', reload: 'loadTabelSuratTugasMonitoring' },
+            { ids: ['stp_search', 'stp_filter_status'], pg: 'stp', reload: 'loadTabelSuratTugasPanitia' },
+            { ids: ['kp_cari', 'kp_f_jenis', 'kp_f_status'], pg: 'kp', reload: 'kpMuat' },
+            { ids: ['ast_cari', 'ast_f_status'], pg: 'ast', reload: 'astMuatSaya' },
+            { ids: ['asa_cari', 'asa_f_status', 'asa_f_bulan'], pg: 'asa', reload: 'asaMuat' },
+            { ids: ['ask_cari', 'ask_f_tipe'], pg: 'ask', reload: 'askMuat' },
+            { ids: ['ekp_cari', 'ekp_f_arah', 'ekp_f_status', 'ekp_f_bulan'], pg: 'ekp', reload: 'ekpMuat' },
+            { ids: ['ns_cari', 'ns_f_tahun', 'ns_f_jenis', 'ns_f_keg', 'ns_f_status'], reload: 'nsMuat' },
+            { ids: ['rp_cari', 'rp_f_status', 'rp_f_depan'], reload: 'rpMuat' },
+            { ids: ['int_level', 'int_sheet', 'int_cari'] },
+            { ids: ['lst_tahun', 'lst_bulan', 'lst_status', 'lst_bukti'], reload: 'loadLaporanST' },
+            { ids: ['ly_cari'] },
+            { ids: ['ly_a_cari'] },
+            { ids: ['ly_aL_cari'] },
+            { ids: ['ly_l_cari'], reload: 'lyMuatLaporan' }
+        ];
+
+        window.FR_GRUP = FR_GRUP;
+        function frEl(id) { return document.getElementById(id); }
+        function frAktif(el) {
+            if (el.type === 'checkbox') return el.checked !== el.defaultChecked;
+            if (el.tagName === 'SELECT') return el.selectedIndex > 0;
+            return String(el.value || '').trim() !== '';
+        }
+        function frHitung(g) { var n = 0; g.ids.forEach(function (id) { var e = frEl(id); if (e && frAktif(e)) n++; }); return n; }
+        function frUpdate(g) {
+            if (!g.btn) return;
+            var n = frHitung(g);
+            g.btn.disabled = n === 0;
+            g.btn.querySelector('.fr-n').textContent = n ? n : '';
+            g.btn.classList.toggle('fr-on', n > 0);
+        }
+        function frReset(g) {
+            var diubah = [];
+            g.ids.forEach(function (id) {
+                var e = frEl(id); if (!e || !frAktif(e)) return;
+                if (e.type === 'checkbox') e.checked = e.defaultChecked;
+                else if (e.tagName === 'SELECT') e.selectedIndex = 0;
+                else e.value = '';
+                diubah.push(e);
+            });
+            if (g.pg && typeof _pages !== 'undefined' && _pages[g.pg]) _pages[g.pg].cur = 1;
+            // render ulang seketika dengan filter kosong (memakai handler bawaan tiap kontrol)
+            diubah.slice(0, 1).forEach(function (e) {
+                e.dispatchEvent(new Event((e.tagName === 'SELECT' || e.type === 'checkbox') ? 'change' : 'input', { bubbles: true }));
+            });
+            frUpdate(g);
+            // lalu muat ulang data dari server
+            if (g.reload && typeof window[g.reload] === 'function') { try { window[g.reload](); } catch (err) {} }
+        }
+        function frPasang() {
+            FR_GRUP.forEach(function (g) {
+                if (g.btn) return;
+                var ada = g.ids.map(frEl).filter(Boolean);
+                if (!ada.length) return;
+                var akhir = ada[ada.length - 1];
+                var jangkar = akhir.closest('.ly-search') || akhir.closest('.form-check') || akhir;
+                var b = document.createElement('button');
+                b.type = 'button'; b.className = 'btn btn-sm btn-outline-secondary fr-reset'; b.disabled = true;
+                b.title = 'Hapus semua pilihan filter dan muat ulang data';
+                b.innerHTML = '<i class="bi bi-arrow-counterclockwise me-1"></i>Reset<span class="fr-n"></span>';
+                b.addEventListener('click', function () { frReset(g); });
+                jangkar.insertAdjacentElement('afterend', b);
+                g.btn = b; frUpdate(g);
+            });
+        }
+        var _frKunci = {};
+        FR_GRUP.forEach(function (g) { g.ids.forEach(function (id) { _frKunci[id] = g; }); });
+        ['input', 'change'].forEach(function (ev) {
+            // fase capture: pindah ke halaman 1 sebelum handler filter bawaan merender tabel
+            document.addEventListener(ev, function (e) {
+                var g = e.target && _frKunci[e.target.id];
+                if (g && g.pg && typeof _pages !== 'undefined' && _pages[g.pg]) _pages[g.pg].cur = 1;
+            }, true);
+            document.addEventListener(ev, function (e) { var g = e.target && _frKunci[e.target.id]; if (g) frUpdate(g); });
+        });
+        // nilai filter bisa berubah lewat kode (mis. tahun terisi setelah data dimuat)
+        setInterval(function () { FR_GRUP.forEach(frUpdate); }, 1500);
+        document.addEventListener('DOMContentLoaded', frPasang);
+        if (document.readyState !== 'loading') frPasang();
+    })();
+    </script>

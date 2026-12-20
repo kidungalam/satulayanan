@@ -1,0 +1,517 @@
+<script>
+        // ══════════════════════════════════════
+        // EKSPEDISI: buku pengiriman dan penerimaan (admin / pemegang menu "ekspedisi")
+        // ══════════════════════════════════════
+        window.PG_FILTER = window.PG_FILTER || {};
+        window.PG_RENDER = window.PG_RENDER || {};
+        _pages.ekp = { data: [], cur: 1, per: 10 };
+        PG_FILTER.ekp = function() { return filterEkp(); };
+        PG_RENDER.ekp = function(slice) { renderTabelEkp(slice); };
+
+        let _ekpAll = [], _ekpSiap = false, _ekpGambar = {}, _ekpModal = null;
+        const EKP_BADGE = { 'Dicatat': 'badge-direncanakan', 'Dalam Pengiriman': 'badge-offline', 'Diterima': 'badge-selesai', 'Gagal': 'badge-batal' };
+
+        function ekpHariIni() {
+            if (typeof ruHariIniStr === 'function') return ruHariIniStr();
+            const d = new Date(), p = function(n) { return ('0' + n).slice(-2); };
+            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+        }
+        function ekpEl(id) { return document.getElementById(id); }
+        function ekpArah() { const r = document.querySelector('input[name="ekp_arah"]:checked'); return r ? r.value : 'Keluar'; }
+
+        function initEkspedisi() {
+            if (!_ekpSiap) { _ekpSiap = true; try { ekpPasangCanvas(); } catch (e) { console.error('Ekspedisi canvas:', e); } }
+            ekpEl('ekp_btn_konf').style.display = (typeof currentUser === 'object' && currentUser && /admin/i.test(String(currentUser.role || ''))) ? '' : 'none';
+            ekpMuatKonf();
+            ekpMuat();
+        }
+
+        // ══════════ ISIAN TAMBAHAN PER JENIS ══════════
+        let _ekpKonf = {}, _ekpJenis = [], _ekpKonfEdit = {}, _ekpKonfAktif = '', _ekpKonfModal = null;
+        function ekpMuatKonf(sesudah) {
+            srv.withSuccessHandler(function(r) { _ekpKonf = (r && r.isian) || {}; _ekpJenis = (r && r.jenis) || []; document.querySelectorAll('#ekp_items .ekp-item').forEach(function(row) { ekpItemIsi(row); }); if (sesudah) sesudah(); })
+                .withFailureHandler(function() {}).getEkspedisiKonfig();
+        }
+        // ══════════ DAFTAR KIRIMAN (banyak baris; isian tambahan per baris menurut jenisnya) ══════════
+        function ekpItemTambah(it) {
+            it = it || { j: 'Dokumen', u: '', q: '', k: '', i: [] };
+            const jenis = _ekpJenis.length ? _ekpJenis : ['Dokumen', 'Surat', 'Paket', 'Lainnya'];
+            const d = document.createElement('div'); d.className = 'ekp-item p-2 mb-2'; d.style.cssText = 'border:1px solid var(--bs-border-color,#e2e8f0);border-radius:10px;';
+            d.innerHTML = '<div class="row g-2 align-items-end"><div class="col-6 col-md-2"><label class="form-label" style="font-size:.76rem;">Jenis</label><select class="form-select form-select-sm eki-j">' +
+                jenis.map(function(x) { return '<option' + (x === it.j ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>' +
+                '<div class="col-12 col-md-4"><label class="form-label" style="font-size:.76rem;">Uraian <span class="text-danger">*</span></label><input type="text" class="form-control form-control-sm eki-u" maxlength="200" placeholder="Contoh: Berkas MoU" value="' + esc(it.u) + '"></div>' +
+                '<div class="col-6 col-md-2"><label class="form-label" style="font-size:.76rem;">Jumlah</label><input type="number" class="form-control form-control-sm eki-q" min="1" max="999999" step="1" inputmode="numeric" value="' + esc(parseInt(it.q, 10) || 1) + '"></div>' +
+                '<div class="col-10 col-md-3"><label class="form-label" style="font-size:.76rem;">Keterangan</label><input type="text" class="form-control form-control-sm eki-k" maxlength="200" value="' + esc(it.k) + '"></div>' +
+                '<div class="col-2 col-md-1 text-end"><button type="button" class="btn btn-xs btn-outline-danger eki-hapus" aria-label="Hapus baris" title="Hapus baris"><i class="bi bi-x"></i></button></div></div>' +
+                '<div class="row g-2 mt-1 eki-is"></div>';
+            d.querySelector('.eki-j').addEventListener('change', function() { ekpItemIsi(d); });
+            d.querySelector('.eki-hapus').addEventListener('click', function() { if (document.querySelectorAll('#ekp_items .ekp-item').length > 1) d.remove(); else Swal.fire('Perhatian', 'Minimal satu baris kiriman.', 'info'); });
+            ekpEl('ekp_items').appendChild(d);
+            ekpItemIsi(d, it.i);
+        }
+        function ekpItemIsi(row, nilai) {
+            const def = _ekpKonf[row.querySelector('.eki-j').value] || [], box = row.querySelector('.eki-is');
+            const lama = {};
+            if (Array.isArray(nilai)) nilai.forEach(function(x) { lama[x.k] = x.v; });
+            else row.querySelectorAll('.eki-i').forEach(function(el) { lama[el.dataset.key] = el.type === 'checkbox' ? (el.checked ? 'Ya' : 'Tidak') : el.value; });
+            box.innerHTML = def.map(function(f) {
+                const v = lama[f.key] !== undefined ? lama[f.key] : '';
+                let inp;
+                if (f.tipe === 'pilihan') inp = '<select class="form-select form-select-sm eki-i" data-key="' + esc(f.key) + '"><option value="">-</option>' + (f.opsi || []).map(function(o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+                else if (f.tipe === 'yatidak') inp = '<div><input type="checkbox" class="eki-i" data-key="' + esc(f.key) + '" ' + (v === 'Ya' ? 'checked' : '') + '> <small>Ya</small></div>';
+                else inp = '<input type="' + (f.tipe === 'angka' ? 'number' : (f.tipe === 'tanggal' ? 'date' : 'text')) + '" step="any" class="form-control form-control-sm eki-i" data-key="' + esc(f.key) + '" maxlength="300" value="' + esc(v) + '">';
+                return '<div class="col-md-4"><label class="form-label" style="font-size:.74rem;">' + esc(f.label) + (f.wajib ? ' <span class="text-danger">*</span>' : '') + '</label>' + inp + '</div>';
+            }).join('');
+        }
+        function ekpItemBaca() {
+            return Array.prototype.map.call(document.querySelectorAll('#ekp_items .ekp-item'), function(r) {
+                const i = {}; r.querySelectorAll('.eki-i').forEach(function(el) { i[el.dataset.key] = el.type === 'checkbox' ? (el.checked ? 'Ya' : 'Tidak') : el.value; });
+                return { j: r.querySelector('.eki-j').value, u: r.querySelector('.eki-u').value.trim(), q: String(parseInt(r.querySelector('.eki-q').value, 10) || ''), k: r.querySelector('.eki-k').value.trim(), i: i };
+            });
+        }
+        function ekpItemSetel(list) {
+            ekpEl('ekp_items').innerHTML = '';
+            (list && list.length ? list : [null]).forEach(function(x) { ekpItemTambah(x || undefined); });
+        }
+        function ekpKonfBuka() {
+            _ekpKonfEdit = JSON.parse(JSON.stringify(_ekpKonf)); _ekpJenis = _ekpJenis.length ? _ekpJenis : ['Dokumen', 'Surat', 'Paket', 'Lainnya'];
+            _ekpKonfAktif = _ekpJenis[0]; ekpKonfRender();
+            if (!_ekpKonfModal) _ekpKonfModal = new bootstrap.Modal(ekpEl('modalEkpKonf')); _ekpKonfModal.show();
+        }
+        function ekpKonfSimpanTampung() {
+            if (!_ekpKonfAktif) return;
+            _ekpKonfEdit[_ekpKonfAktif] = Array.prototype.map.call(document.querySelectorAll('#ekpk_isi .ekpk-baris'), function(r) {
+                return { key: r.dataset.key || '', label: r.querySelector('.ekpk-l').value, tipe: r.querySelector('.ekpk-t').value, opsi: r.querySelector('.ekpk-o').value, wajib: r.querySelector('.ekpk-w').checked };
+            }).filter(function(f) { return f.label.trim(); });
+        }
+        function ekpKonfTab(j) { ekpKonfSimpanTampung(); _ekpKonfAktif = j; ekpKonfRender(); }
+        function ekpKonfRender() {
+            ekpEl('ekpk_tab').innerHTML = _ekpJenis.map(function(j) { return '<button type="button" class="btn btn-sm ' + (j === _ekpKonfAktif ? 'btn-primary' : 'btn-outline-primary') + '" onclick="ekpKonfTab(' + jsArg(j) + ')">' + esc(j) + ' <span class="badge bg-light text-dark">' + ((_ekpKonfEdit[j] || []).length) + '</span></button>'; }).join('');
+            ekpEl('ekpk_isi').innerHTML = '';
+            (_ekpKonfEdit[_ekpKonfAktif] || []).forEach(function(f) { ekpEl('ekpk_isi').appendChild(ekpKonfBaris(f)); });
+            if (!(_ekpKonfEdit[_ekpKonfAktif] || []).length) ekpEl('ekpk_isi').innerHTML = '<div class="text-muted" style="font-size:.84rem;">Belum ada isian tambahan untuk jenis ' + esc(_ekpKonfAktif) + '.</div>';
+        }
+        function ekpKonfBaris(f) {
+            f = f || { label: '', tipe: 'teks', wajib: false, opsi: [] };
+            const d = document.createElement('div'); d.className = 'd-flex gap-2 align-items-center mb-1 ekpk-baris'; d.dataset.key = f.key || '';
+            d.innerHTML = '<input class="form-control form-control-sm ekpk-l" placeholder="Label isian" maxlength="80" value="' + esc(f.label) + '" style="flex:2;"><select class="form-select form-select-sm ekpk-t" style="flex:1;">' +
+                ['teks', 'angka', 'tanggal', 'pilihan', 'yatidak'].map(function(x) { return '<option value="' + x + '"' + (x === f.tipe ? ' selected' : '') + '>' + ({ teks: 'Teks', angka: 'Angka', tanggal: 'Tanggal', pilihan: 'Pilihan', yatidak: 'Ya/Tidak' })[x] + '</option>'; }).join('') +
+                '</select><input class="form-control form-control-sm ekpk-o" placeholder="Opsi, pisahkan koma" maxlength="300" value="' + esc((f.opsi || []).join(', ')) + '" style="flex:2;"><label style="display:flex;gap:4px;align-items:center;font-size:.78rem;white-space:nowrap;"><input type="checkbox" class="ekpk-w" ' + (f.wajib ? 'checked' : '') + '> Wajib</label>' +
+                '<button type="button" class="btn btn-xs btn-outline-danger" aria-label="Hapus isian" onclick="this.closest(\'.ekpk-baris\').remove()"><i class="bi bi-x"></i></button>';
+            return d;
+        }
+        function ekpKonfTambah() { ekpKonfSimpanTampung(); (_ekpKonfEdit[_ekpKonfAktif] = _ekpKonfEdit[_ekpKonfAktif] || []).push({ label: '', tipe: 'teks', wajib: false, opsi: [] }); ekpKonfRender(); const b = document.querySelectorAll('#ekpk_isi .ekpk-l'); if (b.length) b[b.length - 1].focus(); }
+        function ekpKonfSimpan() {
+            ekpKonfSimpanTampung();
+            const btn = ekpEl('ekpk_btn'); btn.disabled = true;
+            srv.withSuccessHandler(function(res) {
+                btn.disabled = false;
+                if (res && res.success) { _ekpKonfModal.hide(); Swal.fire({ title: 'Berhasil', text: res.message, icon: 'success', timer: 1400, showConfirmButton: false }); ekpMuatKonf(); }
+                else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menyimpan.', 'error');
+            }).withFailureHandler(function(err) { btn.disabled = false; Swal.fire('Error Server', err.message || err, 'error'); }).simpanEkspedisiKonfig(_ekpKonfEdit);
+        }
+
+        function ekpMuat() {
+            ekpEl('ekp-tbody').innerHTML = skelBaris(7);
+            const gagal = function(m) { ekpEl('ekp-tbody').innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">' + esc(m) + ' <button class="btn btn-xs btn-outline-primary ms-2" onclick="ekpMuat()">Coba lagi</button></td></tr>'; };
+            let selesai = false;
+            const batas = setTimeout(function() { if (!selesai) gagal('Server belum menjawab setelah 25 detik.'); }, 25000);
+            try {
+                srv.withSuccessHandler(function(list) {
+                    selesai = true; clearTimeout(batas);
+                    try { _ekpAll = Array.isArray(list) ? list : []; setData('ekp', _ekpAll); ekpRingkas(); renderPage('ekp'); }
+                    catch (e) { console.error('Ekspedisi render:', e); gagal('Gagal menampilkan data: ' + (e && e.message || e)); }
+                }).withFailureHandler(function(err) { selesai = true; clearTimeout(batas); gagal((err && err.message) || err); }).getListEkspedisi();
+            } catch (e) { selesai = true; clearTimeout(batas); console.error('Ekspedisi muat:', e); gagal('Fungsi server tidak ditemukan atau gagal dipanggil: ' + (e && e.message || e)); }
+        }
+
+        function ekpRingkas() {
+            const bln = ekpHariIni().slice(0, 7);
+            const bulanIni = _ekpAll.filter(function(r) { return String(r.tanggal).slice(0, 7) === bln; });
+            const biaya = bulanIni.reduce(function(a, r) { return a + (parseFloat(String(r.biaya).replace(/\./g, '').replace(',', '.')) || 0); }, 0);
+            const k = function(label, v, ikon) { return '<div class="col-6 col-md-3"><div class="custom-card p-3"><div class="text-muted" style="font-size:.72rem;"><i class="bi ' + ikon + ' me-1"></i>' + label + '</div><div class="fw-bold" style="font-size:1.35rem;">' + v + '</div></div></div>'; };
+            ekpEl('ekp_ringkas').innerHTML =
+                k('Bulan ini', bulanIni.length, 'bi-calendar3') +
+                k('Keluar / masuk', bulanIni.filter(function(r) { return r.arah === 'Keluar'; }).length + ' / ' + bulanIni.filter(function(r) { return r.arah === 'Masuk'; }).length, 'bi-arrow-left-right') +
+                k('Dalam pengiriman', _ekpAll.filter(function(r) { return r.status === 'Dalam Pengiriman'; }).length, 'bi-truck') +
+                k('Biaya bulan ini', 'Rp ' + Math.round(biaya).toLocaleString('id-ID'), 'bi-cash-coin');
+        }
+
+        function filterEkp() {
+            const q = (ekpEl('ekp_cari').value || '').trim().toLowerCase(), a = ekpEl('ekp_f_arah').value, s = ekpEl('ekp_f_status').value, b = ekpEl('ekp_f_bulan').value;
+            return _ekpAll.filter(function(r) {
+                if (a && r.arah !== a) return false;
+                if (s && r.status !== s) return false;
+                if (b && String(r.tanggal).slice(0, 7) !== b) return false;
+                if (q && (r.id + ' ' + r.pihakNama + ' ' + r.pihakInstansi + ' ' + r.tujuanNama + ' ' + r.uraian + ' ' + r.ttdNama + ' ' + r.resi + ' ' + r.kurir + ' ' + r.nomorSurat).toLowerCase().indexOf(q) === -1) return false;
+                return true;
+            });
+        }
+
+        function renderTabelEkp(rows) {
+            const tb = ekpEl('ekp-tbody');
+            if (!rows.length) { tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada data ekspedisi.</td></tr>'; return; }
+            tb.innerHTML = rows.map(function(r) {
+                const keluar = r.arah === 'Keluar';
+                const ikArah = keluar ? '<span class="badge-status" style="background:#ebf4ff;color:#2b6cb0;"><i class="bi bi-box-arrow-up-right me-1"></i>Keluar</span>' : '<span class="badge-status" style="background:#e6fffa;color:#234e52;"><i class="bi bi-box-arrow-in-down-left me-1"></i>Masuk</span>';
+                const pihak = '<b>' + esc(r.pihakInstansi || r.pihakNama) + '</b>' + (r.pihakInstansi && r.pihakNama ? '<br><small class="text-muted">u.p. ' + esc(r.pihakNama) + '</small>' : '') +
+                    '<br><small>' + (r.items || []).map(function(x) { return esc(x.u) + (x.q ? ' (' + esc(x.q) + ')' : ''); }).join('; ') + '</small>' +
+                    (r.arah === 'Masuk' && r.tujuanNama ? '<br><small class="text-muted">Untuk: ' + esc(r.tujuanNama) + '</small>' : '') +
+                    (r.berkas && r.berkas.length ? ' <small class="text-muted"><i class="bi bi-paperclip"></i>' + r.berkas.length + '</small>' : '');
+                const eks = (r.kurir ? esc(r.kurir) : '<span class="text-muted">-</span>') + (r.resi ? '<br><small class="text-muted">' + esc(r.resi) + '</small>' : '');
+                let aksi = '<button class="btn btn-xs btn-outline-primary" onclick="ekpEdit(' + jsArg(r.id) + ')" title="Lihat atau ubah" aria-label="Lihat atau ubah"><i class="bi bi-pencil-square"></i></button> ';
+                if (keluar && r.status === 'Dicatat') aksi += '<button class="btn btn-xs btn-outline-warning" onclick="ekpKirimStatus(' + jsArg(r.id) + ')" title="Tandai dalam pengiriman" aria-label="Tandai dalam pengiriman"><i class="bi bi-truck"></i></button> ';
+                if (keluar && (r.status === 'Dicatat' || r.status === 'Dalam Pengiriman')) aksi += '<button class="btn btn-xs btn-outline-success" onclick="ekpTerima(' + jsArg(r.id) + ')" title="Catat diterima dan tanda tangan" aria-label="Catat diterima"><i class="bi bi-check2-circle"></i></button> ';
+                aksi += '<button class="btn btn-xs btn-outline-primary" onclick="ekpLihat(' + jsArg(r.id) + ')" title="Lihat dan cetak bukti" aria-label="Lihat dan cetak bukti"><i class="bi bi-eye"></i></button> ' +
+                    '<button class="btn btn-xs btn-outline-danger" onclick="ekpBukti(' + jsArg(r.id) + ')" title="Unduh bukti PDF" aria-label="Unduh bukti PDF"><i class="bi bi-file-earmark-pdf"></i></button> ' +
+                    '<button class="btn btn-xs btn-outline-secondary" onclick="ekpEmailKirim(' + jsArg(r.id) + ')" title="Kirim bukti lewat email" aria-label="Kirim email"><i class="bi bi-envelope"></i></button> ' +
+                    '<button class="btn btn-xs btn-outline-danger" onclick="ekpHapus(' + jsArg(r.id) + ')" title="Hapus" aria-label="Hapus"><i class="bi bi-trash"></i></button>';
+                return '<tr><td class="text-center" style="font-size:.76rem;">' + esc(r.id) + '</td><td class="text-center">' + esc(r.tanggal) + '</td><td class="text-center">' + ikArah + '</td>' +
+                    '<td>' + pihak + '</td><td class="text-center">' + eks + '</td>' +
+                    '<td class="text-center"><span class="badge-status ' + (EKP_BADGE[r.status] || 'badge-direncanakan') + '">' + esc(r.status) + '</span>' + (r.emailTerkirim ? '<br><small class="text-success"><i class="bi bi-envelope-check"></i></small>' : '') + '</td>' +
+                    '<td class="text-center aksi-sel">' + aksi + '</td></tr>';
+            }).join('');
+        }
+
+        // ══════════ FORM ══════════
+        function ekpModal() { if (!_ekpModal) _ekpModal = new bootstrap.Modal(ekpEl('modalEkp')); return _ekpModal; }
+
+        const EKP_PERAN_K = ['Resepsionis', 'Satpam / Security', 'Staf', 'Pejabat', 'Yang bersangkutan'], EKP_PERAN_M = ['Petugas admin', 'Staf', 'Pejabat', 'Yang bersangkutan'];
+        function ekpArahGanti() {
+            const masuk = ekpArah() === 'Masuk';
+            ekpEl('ekp_h_pihak').textContent = masuk ? 'Pengirim (instansi luar)' : 'Instansi tujuan';
+            ekpEl('ekp_l_inst').textContent = masuk ? 'Instansi pengirim' : 'Instansi tujuan';
+            ekpEl('ekp_l_nama').textContent = masuk ? 'Nama pengirim atau pengantar' : 'Ditujukan kepada (u.p.)';
+            ekpEl('ekp_p_inst').required = !masuk;
+            ekpEl('ekp_blok_tujuan').style.display = masuk ? '' : 'none';
+            ekpEl('ekp_kirim_tujuan_box').style.display = masuk ? 'flex' : 'none';
+            ekpEl('ekp_l_kirim_pihak').textContent = masuk ? 'Kirim tanda terima ke email pengirim' : 'Kirim tanda terima ke email instansi tujuan';
+            ekpEl('ekp_peran_list').innerHTML = (masuk ? EKP_PERAN_M : EKP_PERAN_K).map(function(x) { return '<option value="' + esc(x) + '">'; }).join('');
+            ekpEl('ekp_ttd_int').style.display = masuk ? '' : 'none';
+            ekpEl('ekp_ttd_luar').style.display = masuk ? 'none' : '';
+            ekpEl('ekp_l_ttdn').textContent = masuk ? 'Nama penerima (internal)' : 'Nama penerima (di instansi tujuan)';
+            if (masuk && !ekpEl('ekp_id').value && ekpEl('ekp_status').value === 'Dicatat') { ekpEl('ekp_status').value = 'Diterima'; }
+            ekpStatusGanti();
+        }
+        function ekpStatusGanti() {
+            const terima = ekpEl('ekp_status').value === 'Diterima', masuk = ekpArah() === 'Masuk';
+            ekpEl('ekp_blok_terima').style.display = terima ? '' : 'none';
+            ekpEl('ekp_pny_blok').style.display = (terima && masuk) ? '' : 'none';
+            if (terima) ekpIsiPenanda();
+        }
+        function ekpPnyGanti() {
+            const on = ekpEl('ekp_pny_on').checked;
+            ekpEl('ekp_pny_box').style.display = on ? '' : 'none';
+            if (on && !ekpEl('ekp_pny_nama').value.trim()) ekpEl('ekp_pny_nama').value = ekpEl('ekp_p_nama').value.trim();
+        }
+        // Keluar: yang menandatangani adalah penerima di instansi tujuan (diketik). Masuk: pegawai internal (pilih atau ketik).
+        function ekpIsiPenanda() {
+            const masuk = ekpArah() === 'Masuk', now = new Date(), p2 = function(n) { return ('0' + n).slice(-2); };
+            if (!ekpEl('ekp_terima_tgl').value) ekpEl('ekp_terima_tgl').value = ekpHariIni();
+            if (!ekpEl('ekp_terima_jam').value) ekpEl('ekp_terima_jam').value = p2(now.getHours()) + ':' + p2(now.getMinutes());
+            if (masuk) {
+                const v = nilaiPilihPegawai('ekp_ttdn');
+                if (!String(v.nama || '').trim()) isiPilihPegawai('ekp_ttdn', (typeof currentUser === 'object' && currentUser && currentUser.nama) || '');
+                if (!ekpEl('ekp_peran_txt').value.trim()) ekpEl('ekp_peran_txt').value = 'Petugas admin';
+            } else if (!ekpEl('ekp_ttd_luar').value.trim()) ekpEl('ekp_ttd_luar').value = ekpEl('ekp_p_nama').value.trim();
+        }
+        function ekpIsiEmailTujuan() {
+            const v = nilaiPilihPegawai('ekp_tujuan');
+            if (v.email) ekpEl('ekp_t_email').value = v.email;
+        }
+
+        function ekpReset() {
+            ekpEl('formEkp').reset();
+            ekpEl('ekp_id').value = '';
+            ekpEl('ekp_tgl').value = ekpHariIni();
+            ekpEl('ekp_arah_k').checked = true;
+            ekpEl('ekp_status').value = 'Dicatat';
+            isiPilihPegawai('ekp_tujuan', '');
+            isiPilihPegawai('ekp_ttdn', '');
+            aktifkanPilihPegawai('ekp_tujuan'); aktifkanPilihPegawai('ekp_ttdn');
+            ekpTtdHapus('ekp_ttd');
+            ekpEl('ekp_ttd_ada').style.display = 'none';
+            ekpEl('ekp_berkas_ada').innerHTML = '';
+            ekpEl('ekp_btn_simpan').disabled = false;
+            ekpItemSetel(null);
+            ekpEl('ekp_ttd_luar').value = ''; ekpEl('ekp_peran_txt').value = ''; ekpEl('ekp_terima_tgl').value = ''; ekpEl('ekp_terima_jam').value = '';
+            ekpEl('ekp_pny_on').checked = false; ekpEl('ekp_pny_nama').value = ''; ekpEl('ekp_pny_ada').style.display = 'none'; ekpPnyGanti(); ekpTtdHapus('ekp_pny');
+            ekpArahGanti();
+        }
+
+        function ekpBaru() {
+            ekpReset();
+            ekpEl('ekp_judul_modal').textContent = 'Catat Ekspedisi';
+            ekpModal().show();
+        }
+
+        function ekpIsi(r) {
+            ekpReset();
+            ekpEl('ekp_judul_modal').textContent = 'Ekspedisi ' + r.id;
+            ekpEl('ekp_id').value = r.id;
+            ekpEl(r.arah === 'Masuk' ? 'ekp_arah_m' : 'ekp_arah_k').checked = true;
+            ekpEl('ekp_tgl').value = r.tanggal; ekpEl('ekp_status').value = r.status;
+            ekpItemSetel(r.items);
+            ekpEl('ekp_p_nama').value = r.pihakNama; ekpEl('ekp_p_inst').value = r.pihakInstansi; ekpEl('ekp_p_telp').value = r.pihakTelp;
+            ekpEl('ekp_p_alamat').value = r.pihakAlamat; ekpEl('ekp_p_email').value = r.pihakEmail; ekpEl('ekp_t_email').value = r.tujuanEmail;
+            ekpEl('ekp_nosurat').value = r.nomorSurat;
+            ekpEl('ekp_kurir').value = r.kurir; ekpEl('ekp_resi').value = r.resi; ekpEl('ekp_biaya').value = r.biaya; ekpEl('ekp_catatan').value = r.catatan;
+            isiPilihPegawai('ekp_tujuan', r.tujuanNama);
+            if (r.arah === 'Masuk') isiPilihPegawai('ekp_ttdn', r.ttdNama || ''); else ekpEl('ekp_ttd_luar').value = r.ttdNama || '';
+            const lamaPeran = { Pejabat: 'Pejabat', Petugas: 'Petugas admin', Penerima: '' };
+            ekpEl('ekp_peran_txt').value = lamaPeran[r.ttdPeran] !== undefined ? lamaPeran[r.ttdPeran] : (r.ttdPeran || '');
+            if (r.diterima) { ekpEl('ekp_terima_tgl').value = String(r.diterima).slice(0, 10); ekpEl('ekp_terima_jam').value = String(r.diterima).slice(11, 16); }
+            ekpEl('ekp_ttd_ada').style.display = r.adaTtd ? '' : 'none';
+            if (r.penyerahNama || r.adaPenyerahTtd) { ekpEl('ekp_pny_on').checked = true; ekpEl('ekp_pny_nama').value = r.penyerahNama || ''; ekpEl('ekp_pny_ada').style.display = r.adaPenyerahTtd ? '' : 'none'; ekpPnyGanti(); }
+            ekpArahGanti();
+            ekpEl('ekp_status').value = r.status; ekpStatusGanti();
+            ekpBerkasRender(r.id, r.berkas || []);
+        }
+        function ekpEdit(id) {
+            const r = _ekpAll.filter(function(x) { return x.id === id; })[0];
+            if (!r) return;
+            ekpIsi(r);
+            ekpModal().show();
+        }
+        function ekpTerima(id) {
+            const r = _ekpAll.filter(function(x) { return x.id === id; })[0];
+            if (!r) return;
+            ekpIsi(r);
+            ekpEl('ekp_status').value = 'Diterima'; ekpStatusGanti();
+            ekpModal().show();
+        }
+
+        function ekpBerkasRender(id, list) {
+            ekpEl('ekp_berkas_ada').innerHTML = (list || []).map(function(f) {
+                return '<div class="d-flex align-items-center gap-2 mb-1" style="font-size:.82rem;"><i class="bi bi-paperclip"></i><a href="javascript:void(0)" onclick="ekpAmbil(' + jsArg(id) + ',' + jsArg(f.id) + ')">' + esc(f.nama) + '</a>' +
+                    '<small class="text-muted">' + Math.max(1, Math.round((f.ukuran || 0) / 1024)) + ' KB</small>' +
+                    '<button type="button" class="btn btn-xs btn-outline-danger ms-auto" onclick="ekpHapusBerkas(' + jsArg(id) + ',' + jsArg(f.id) + ')" aria-label="Hapus berkas"><i class="bi bi-trash"></i></button></div>';
+            }).join('');
+        }
+
+        // ══════════ TANDA TANGAN ══════════
+        function ekpPasangCanvas() { ['ekp_ttd', 'ekp_pny'].forEach(ekpPasang1); }
+        function ekpPasang1(idc) {
+            const c = ekpEl(idc), g = c.getContext('2d');
+            let gambar = false;
+            g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111827';
+            function pos(e) { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; }
+            c.addEventListener('pointerdown', function(e) { gambar = true; const q = pos(e); g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0] + 0.1, q[1] + 0.1); g.stroke(); _ekpGambar[idc] = true; try { c.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); });
+            c.addEventListener('pointermove', function(e) { if (!gambar) return; const q = pos(e); g.lineTo(q[0], q[1]); g.stroke(); e.preventDefault(); });
+            ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(n) { c.addEventListener(n, function() { gambar = false; }); });
+        }
+        function ekpTtdHapus(idc) {
+            idc = idc || 'ekp_ttd';
+            const c = ekpEl(idc); if (!c) return;
+            c.getContext('2d').clearRect(0, 0, c.width, c.height);
+            _ekpGambar[idc] = false;
+        }
+
+        // ══════════ SIMPAN ══════════
+        function ekpBaca(file) {
+            return new Promise(function(ok, gagal) {
+                const fr = new FileReader();
+                fr.onload = function() { ok(String(fr.result).split(',')[1] || ''); };
+                fr.onerror = function() { gagal(new Error('Gagal membaca berkas ' + file.name)); };
+                fr.readAsDataURL(file);
+            });
+        }
+
+        function ekpSimpan(e) {
+            e.preventDefault();
+            const masuk = ekpArah() === 'Masuk', status = ekpEl('ekp_status').value;
+            const tj = nilaiPilihPegawai('ekp_tujuan'), ttNama = masuk ? nilaiPilihPegawai('ekp_ttdn').nama : ekpEl('ekp_ttd_luar').value.trim();
+            const pnyOn = masuk && status === 'Diterima' && ekpEl('ekp_pny_on').checked;
+            const items = ekpItemBaca();
+            if (!items.length || items.some(function(x) { return !x.u; })) return Swal.fire('Perhatian', 'Isi uraian pada setiap baris kiriman.', 'warning');
+            if (items.some(function(x) { return !x.q; })) return Swal.fire('Perhatian', 'Jumlah pada setiap baris harus bilangan bulat lebih dari 0.', 'warning');
+                        const files = Array.prototype.slice.call(ekpEl('ekp_berkas').files || []);
+            for (let i = 0; i < files.length; i++) if (files[i].size > 8 * 1024 * 1024) return Swal.fire('Perhatian', 'Berkas "' + files[i].name + '" lebih dari 8 MB.', 'warning');
+            const p = {
+                id: ekpEl('ekp_id').value, arah: masuk ? 'Masuk' : 'Keluar', tanggal: ekpEl('ekp_tgl').value, items: items, status: status,
+                pihakNama: ekpEl('ekp_p_nama').value.trim(), pihakInstansi: ekpEl('ekp_p_inst').value.trim(), pihakTelp: ekpEl('ekp_p_telp').value.trim(),
+                pihakAlamat: ekpEl('ekp_p_alamat').value.trim(), pihakEmail: ekpEl('ekp_p_email').value.trim(),
+                tujuanNama: masuk ? tj.nama : '', tujuanEmail: masuk ? ekpEl('ekp_t_email').value.trim() : '',
+                nomorSurat: ekpEl('ekp_nosurat').value.trim(),
+                kurir: ekpEl('ekp_kurir').value.trim(), resi: ekpEl('ekp_resi').value.trim(), biaya: ekpEl('ekp_biaya').value.trim(), catatan: ekpEl('ekp_catatan').value.trim(),
+                ttdNama: status === 'Diterima' ? ttNama : '', ttdPeran: status === 'Diterima' ? ekpEl('ekp_peran_txt').value.trim() : '', ttd: status === 'Diterima' ? ekpTtdData('ekp_ttd') : '',
+                terimaTgl: status === 'Diterima' ? ekpEl('ekp_terima_tgl').value : '', terimaJam: status === 'Diterima' ? ekpEl('ekp_terima_jam').value : '',
+                penyerahNama: pnyOn ? ekpEl('ekp_pny_nama').value.trim() : '', penyerahTtd: pnyOn ? ekpTtdData('ekp_pny') : '',
+                tanpaTtd: ekpEl('ekp_tanpa_ttd').checked,
+                kirimEmailPihak: ekpEl('ekp_kirim_pihak').checked, kirimEmailTujuan: masuk && ekpEl('ekp_kirim_tujuan').checked
+            };
+            if (p.kirimEmailPihak && !p.pihakEmail) return Swal.fire('Perhatian', 'Isi email ' + (masuk ? 'pengirim' : 'instansi tujuan') + ' untuk mengirim tanda terima.', 'warning');
+            if (p.kirimEmailTujuan && !p.tujuanEmail) return Swal.fire('Perhatian', 'Isi email penerima tujuan untuk memberi tahu.', 'warning');
+            if (masuk && !p.tujuanNama) return Swal.fire('Perhatian', 'Penerima tujuan wajib diisi.', 'warning');
+            const btn = ekpEl('ekp_btn_simpan'); btn.disabled = true;
+            srv.withSuccessHandler(function(res) {
+                if (!(res && res.success)) { btn.disabled = false; return Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menyimpan.', 'error'); }
+                ekpUnggahBanyak(res.id, files, 0, [], function(gagalUnggah) {
+                    btn.disabled = false;
+                    ekpModal().hide();
+                    ekpMuat();
+                    let html = '<div>' + esc(res.message) + '</div>';
+                    if (res.email) html += '<div class="text-muted mt-1" style="font-size:.8rem;">' + esc(res.email) + '</div>';
+                    if (gagalUnggah.length) html += '<div class="text-danger mt-1" style="font-size:.8rem;">Berkas gagal diunggah: ' + esc(gagalUnggah.join('; ')) + '</div>';
+                    Swal.fire({ title: 'Berhasil!', icon: gagalUnggah.length ? 'warning' : 'success', html: html });
+                });
+            }).withFailureHandler(function(err) { btn.disabled = false; Swal.fire('Error Server', err.message || err, 'error'); }).simpanEkspedisi(p);
+        }
+        function ekpTtdData(idc) {
+            idc = idc || 'ekp_ttd';
+            if (!_ekpGambar[idc]) return '';
+            return ekpEl(idc).toDataURL('image/png');
+        }
+        function ekpUnggahBanyak(id, files, i, gagal, selesai) {
+            if (i >= files.length) return selesai(gagal);
+            const f = files[i];
+            ekpBaca(f).then(function(b64) {
+                srv.withSuccessHandler(function(r) {
+                    if (!(r && r.success)) gagal.push(f.name + ' (' + ((r && r.message) || 'gagal') + ')');
+                    ekpUnggahBanyak(id, files, i + 1, gagal, selesai);
+                }).withFailureHandler(function(err) { gagal.push(f.name + ' (' + (err.message || err) + ')'); ekpUnggahBanyak(id, files, i + 1, gagal, selesai); })
+                    .unggahBerkasEkspedisi(id, f.name, f.type || 'application/octet-stream', b64);
+            }).catch(function(err) { gagal.push(String(err.message || err)); ekpUnggahBanyak(id, files, i + 1, gagal, selesai); });
+        }
+
+        // ══════════ AKSI ══════════
+        function ekpKirimStatus(id) {
+            Swal.fire({ title: 'Tandai dalam pengiriman?', text: id, icon: 'question', showCancelButton: true, confirmButtonText: 'Ya', cancelButtonText: 'Batal' }).then(function(r) {
+                if (!r.isConfirmed) return;
+                srv.withSuccessHandler(function(res) {
+                    if (res && res.success) { ekpMuat(); } else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat mengubah.', 'error');
+                }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).ubahStatusEkspedisi(id, 'Dalam Pengiriman', '');
+            });
+        }
+        function ekpHapus(id) {
+            const r0 = _ekpAll.filter(function(x) { return x.id === id; })[0] || {};
+            konfirmasiHapus({ jenis: 'data ekspedisi', nama: id + (r0.pihakNama ? ' · ' + r0.pihakNama : ''), dampak: 'Tanda tangan dan berkas yang terlampir ikut terhapus.' }).then(function(r) {
+                if (!r.isConfirmed) return;
+                srv.withSuccessHandler(function(res) {
+                    if (res && res.success) { Swal.fire('Berhasil', res.message, 'success'); ekpMuat(); } else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menghapus.', 'error');
+                }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).hapusEkspedisi(id);
+            });
+        }
+        function ekpUnduh(nama, mime, b64) {
+            const bin = atob(b64), arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            const url = URL.createObjectURL(new Blob([arr], { type: mime || 'application/octet-stream' }));
+            const a = document.createElement('a'); a.href = url; a.download = nama; document.body.appendChild(a); a.click();
+            setTimeout(function() { URL.revokeObjectURL(url); a.remove(); }, 1500);
+        }
+        // ══════════ LIHAT DAN CETAK BUKTI ══════════
+        let _ekpLihatId = '', _ekpLihatModal = null;
+        function ekpLihat(id) {
+            _ekpLihatId = id;
+            ekpEl('ekpl_judul').textContent = id;
+            ekpEl('ekpl_frame').srcdoc = '<div style="font-family:Arial;padding:40px;text-align:center;color:#555;">Memuat bukti...</div>';
+            if (!_ekpLihatModal) _ekpLihatModal = new bootstrap.Modal(ekpEl('modalEkpLihat'));
+            _ekpLihatModal.show();
+            srv.withSuccessHandler(function(r) {
+                if (r && r.success) ekpEl('ekpl_frame').srcdoc = r.html;
+                else ekpEl('ekpl_frame').srcdoc = '<div style="font-family:Arial;padding:40px;text-align:center;color:#b42318;">' + esc((r && r.message) || 'Gagal memuat bukti.') + '</div>';
+            }).withFailureHandler(function(err) { ekpEl('ekpl_frame').srcdoc = '<div style="font-family:Arial;padding:40px;text-align:center;color:#b42318;">' + esc(err.message || err) + '</div>'; }).pratinjauEkspedisi(id);
+        }
+        function ekpCetak() {
+            const f = ekpEl('ekpl_frame');
+            try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { Swal.fire('Perhatian', 'Cetak langsung tidak tersedia di browser ini. Gunakan "Unduh PDF" lalu cetak dari berkas PDF.', 'info'); }
+        }
+        function ekpBukti(id) {
+            Swal.fire({ title: 'Menyiapkan bukti...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+            srv.withSuccessHandler(function(res) {
+                Swal.close();
+                if (res && res.success) ekpUnduh(res.nama, res.mime, res.b64); else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat membuat bukti.', 'error');
+            }).withFailureHandler(function(err) { Swal.close(); Swal.fire('Error Server', err.message || err, 'error'); }).buktiEkspedisi(id);
+        }
+        function ekpAmbil(id, fid) {
+            srv.withSuccessHandler(function(res) {
+                if (res && res.success) ekpUnduh(res.nama, res.mime, res.b64); else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat mengunduh.', 'error');
+            }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).ambilBerkasEkspedisi(id, fid);
+        }
+        function ekpHapusBerkas(id, fid) {
+            const r0 = _ekpAll.filter(function(x) { return x.id === id; })[0] || { berkas: [] };
+            const f = (r0.berkas || []).filter(function(x) { return x.id === fid; })[0] || {};
+            konfirmasiHapus({ jenis: 'berkas', nama: f.nama || '', dampak: 'Berkas dibuang dari ekspedisi ini.' }).then(function(r) {
+                if (!r.isConfirmed) return;
+                srv.withSuccessHandler(function(res) {
+                    if (res && res.success) { r0.berkas = res.berkas; ekpBerkasRender(id, res.berkas); ekpMuat(); } else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menghapus.', 'error');
+                }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).hapusBerkasEkspedisi(id, fid);
+            });
+        }
+        function ekpEmailKirim(id) {
+            const r0 = _ekpAll.filter(function(x) { return x.id === id; })[0];
+            if (!r0) return;
+            const masuk = r0.arah === 'Masuk';
+            const kirim = function(jenis) {
+                srv.withSuccessHandler(function(res) {
+                    Swal.fire((res && res.success) ? 'Berhasil' : 'Gagal', (res && res.message) || 'Email tidak terkirim.', (res && res.success) ? 'success' : 'error');
+                    if (res && res.success) ekpMuat();
+                }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).kirimEmailEkspedisi(id, jenis);
+            };
+            if (!masuk) {
+                if (!r0.pihakEmail) return Swal.fire('Perhatian', 'Email penerima belum diisi. Buka Ubah dan lengkapi dulu.', 'warning');
+                return Swal.fire({ title: 'Kirim bukti ke penerima?', text: r0.pihakEmail, icon: 'question', showCancelButton: true, confirmButtonText: 'Kirim', cancelButtonText: 'Batal' }).then(function(r) { if (r.isConfirmed) kirim('pihak'); });
+            }
+            const opsi = {}; if (r0.pihakEmail) opsi.pihak = 'Tanda terima ke pengirim (' + r0.pihakEmail + ')'; if (r0.tujuanEmail) opsi.tujuan = 'Pemberitahuan ke penerima tujuan (' + r0.tujuanEmail + ')';
+            if (!Object.keys(opsi).length) return Swal.fire('Perhatian', 'Belum ada alamat email pada data ini. Buka Ubah dan lengkapi dulu.', 'warning');
+            Swal.fire({ title: 'Kirim email', input: 'radio', inputOptions: opsi, inputValue: Object.keys(opsi)[0], showCancelButton: true, confirmButtonText: 'Kirim', cancelButtonText: 'Batal' }).then(function(r) { if (r.isConfirmed && r.value) kirim(r.value); });
+        }
+
+        function ekpCsv() {
+            const rows = filterEkp();
+            if (!rows.length) return Swal.fire('Perhatian', 'Tidak ada data untuk diekspor.', 'info');
+            const h = ['Nomor', 'Tanggal', 'Arah', 'Jenis', 'Pihak', 'Instansi', 'Tujuan', 'Uraian', 'Jumlah', 'Kurir', 'Resi', 'Biaya', 'Nomor Surat', 'Status', 'Penandatangan', 'Dicatat oleh'];
+            const q = function(v) { return '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"'; };
+            const csv = [h.map(q).join(',')].concat(rows.map(function(r) { return [r.id, r.tanggal, r.arah, r.jenis, r.pihakNama, r.pihakInstansi, r.tujuanNama, r.uraian, r.jumlah, r.kurir, r.resi, r.biaya, r.nomorSurat, r.status, r.ttdNama, r.oleh].map(q).join(','); })).join('\r\n');
+            const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+            const a = document.createElement('a'); a.href = url; a.download = 'ekspedisi_' + ekpHariIni() + '.csv'; document.body.appendChild(a); a.click();
+            setTimeout(function() { URL.revokeObjectURL(url); a.remove(); }, 1500);
+        }
+
+        // ══════════ TANDA TANGAN ELEKTRONIK SAYA ══════════
+        let _tteModal = null, _tteSiap = false, _tteAda = false;
+        function tteBuka() {
+            if (!_tteSiap) { _tteSiap = true; ekpPasang1('tte_cv'); }
+            ekpTtdHapus('tte_cv');
+            srv.withSuccessHandler(function(r) {
+                _tteAda = !!(r && r.ada);
+                ekpEl('tte_nama').textContent = (r && r.nama) || '';
+                ekpEl('tte_jabatan').value = (r && r.jabatan) || '';
+                ekpEl('tte_ada').style.display = _tteAda ? '' : 'none'; ekpEl('tte_hapus').style.display = _tteAda ? '' : 'none';
+                if (_tteAda) ekpEl('tte_img').src = r.gambar;
+                if (!_tteModal) _tteModal = new bootstrap.Modal(ekpEl('modalTte'), { focus: false });
+                _tteModal.show();
+            }).withFailureHandler(function(e) { Swal.fire('Gagal', (e && e.message) || String(e), 'error'); }).getTtdProfil();
+        }
+        function tteUnggah(inp) {
+            const f = inp.files && inp.files[0]; inp.value = '';
+            if (!f) return;
+            if (f.size > 3 * 1024 * 1024) return Swal.fire('Perhatian', 'Gambar lebih dari 3 MB.', 'warning');
+            const img = new Image(), url = URL.createObjectURL(f);
+            img.onload = function() {
+                const c = ekpEl('tte_cv'), g = c.getContext('2d'), s = Math.min(c.width / img.width, c.height / img.height), w = img.width * s, h = img.height * s;
+                g.clearRect(0, 0, c.width, c.height); g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+                _ekpGambar['tte_cv'] = true; URL.revokeObjectURL(url);
+            };
+            img.onerror = function() { URL.revokeObjectURL(url); Swal.fire('Perhatian', 'Gambar tidak dapat dibaca.', 'warning'); };
+            img.src = url;
+        }
+        function tteSimpan() {
+            const ttd = ekpTtdData('tte_cv');
+            if (!ttd && !_tteAda) return Swal.fire('Perhatian', 'Gambar tanda tangan terlebih dahulu.', 'warning');
+            const b = ekpEl('tte_simpan'); b.disabled = true;
+            srv.withSuccessHandler(function(r) {
+                b.disabled = false;
+                if (r && r.success) { _tteModal.hide(); Swal.fire({ icon: 'success', title: r.message, timer: 1400, showConfirmButton: false }); }
+                else Swal.fire('Gagal', (r && r.message) || 'Gagal menyimpan.', 'error');
+            }).withFailureHandler(function(e) { b.disabled = false; Swal.fire('Gagal', (e && e.message) || String(e), 'error'); })
+              .simpanTtdProfil({ jabatan: ekpEl('tte_jabatan').value.trim(), ttd: ttd });
+        }
+        function tteHapus() {
+            Swal.fire({ title: 'Hapus tanda tangan?', text: 'Bukti berikutnya tetap memuat QR dan kode verifikasi, tanpa gambar tanda tangan.', icon: 'question', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal' }).then(function(x) {
+                if (!x.isConfirmed) return;
+                srv.withSuccessHandler(function(r) { _tteModal.hide(); Swal.fire({ icon: 'success', title: (r && r.message) || 'Dihapus', timer: 1200, showConfirmButton: false }); })
+                   .withFailureHandler(function(e) { Swal.fire('Gagal', (e && e.message) || String(e), 'error'); }).hapusTtdProfil();
+            });
+        }
+</script>

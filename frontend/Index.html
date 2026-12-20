@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <base target="_top">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3"></script>
+    <?!= include('Css') ?>
+</head>
+
+<body>
+
+    <div id="login-container">
+        <div class="lg-shell">
+            <section class="lg-left">
+                <div class="lg-stars" aria-hidden="true"><i style="left:32.5%;top:17.0%;width:2px;height:2px;animation-delay:0.3s;animation-duration:3.8s"></i><i style="left:36.2%;top:8.4%;width:4px;height:4px;animation-delay:0.9s;animation-duration:2.7s"></i><i style="left:40.8%;top:25.4%;width:4px;height:4px;animation-delay:1.7s;animation-duration:4.6s"></i><i style="left:14.9%;top:23.8%;width:4px;height:4px;animation-delay:3.8s;animation-duration:3.9s"></i><i style="left:38.9%;top:93.8%;width:2px;height:2px;animation-delay:2.2s;animation-duration:2.8s"></i><i style="left:40.9%;top:53.3%;width:4px;height:4px;animation-delay:1.2s;animation-duration:4.5s"></i><i style="left:19.9%;top:57.1%;width:2px;height:2px;animation-delay:1.5s;animation-duration:3.9s"></i><i style="left:9.5%;top:8.5%;width:2px;height:2px;animation-delay:2.0s;animation-duration:3.8s"></i><i style="left:72.4%;top:46.3%;width:3px;height:3px;animation-delay:1.4s;animation-duration:3.1s"></i><i style="left:19.8%;top:75.5%;width:2px;height:2px;animation-delay:2.3s;animation-duration:3.8s"></i><i style="left:81.0%;top:70.8%;width:3px;height:3px;animation-delay:2.4s;animation-duration:2.7s"></i><i style="left:49.1%;top:18.3%;width:3px;height:3px;animation-delay:0.6s;animation-duration:3.7s"></i><i style="left:7.5%;top:65.1%;width:4px;height:4px;animation-delay:2.3s;animation-duration:4.7s"></i><i style="left:31.6%;top:67.7%;width:4px;height:4px;animation-delay:2.0s;animation-duration:4.5s"></i><i style="left:10.1%;top:11.7%;width:3px;height:3px;animation-delay:1.9s;animation-duration:4.2s"></i><i style="left:9.3%;top:68.2%;width:4px;height:4px;animation-delay:4.0s;animation-duration:4.6s"></i><i style="left:29.0%;top:38.9%;width:3px;height:3px;animation-delay:0.1s;animation-duration:3.7s"></i><i style="left:18.8%;top:13.9%;width:2px;height:2px;animation-delay:0.9s;animation-duration:3.2s"></i><i style="left:69.0%;top:40.0%;width:3px;height:3px;animation-delay:0.3s;animation-duration:3.6s"></i><i style="left:52.4%;top:85.2%;width:3px;height:3px;animation-delay:3.5s;animation-duration:3.2s"></i><i style="left:40.5%;top:36.4%;width:3px;height:3px;animation-delay:3.8s;animation-duration:2.9s"></i><i style="left:19.5%;top:24.6%;width:2px;height:2px;animation-delay:0.0s;animation-duration:4.6s"></i></div>
+                <p class="lg-hello">Selamat datang di</p>
+                <div class="lg-orbit" aria-hidden="true">
+                    <span class="lg-ring lg-r1"><i class="lg-planet lg-p1"></i></span>
+                    <span class="lg-ring lg-r2"><i class="lg-planet lg-p2"></i></span>
+                    <span class="lg-ring lg-r3"><i class="lg-planet lg-p3"></i></span>
+                    <div class="lg-logo"><span id="lg_logo_wrap"><svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true" focusable="false"><defs><linearGradient id="lgPl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4da3ff"/><stop offset="1" stop-color="#0b57d0"/></linearGradient></defs><circle cx="32" cy="32" r="14" fill="url(#lgPl)"/><path d="M10 38c-4-6 8-15 24-19s27-3 29 3-8 14-24 18" fill="none" stroke="#0b57d0" stroke-width="3" stroke-linecap="round" opacity=".85"/><circle cx="52" cy="14" r="3.2" fill="#f6ad55"/></svg></span></div>
+                </div>
+                <h2 class="lg-name" id="lg_judul">SIMRAPAT</h2>
+                <p class="lg-tag" id="lg_tagline">Sistem Manajemen Rapat Terpadu</p>
+                <p class="lg-desc" id="lg_sambutan">Kelola rapat, surat tugas, nomor surat, dan penjadwalan ruang dalam satu tempat yang rapi dan terintegrasi.</p>
+                <svg class="lg-wave lg-wave-v" viewBox="0 0 100 600" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M100,0 L39.0,0 C38.9,1.7 39.3,6.7 38.5,10.0 C37.6,13.3 35.6,16.7 34.0,20.0 C32.3,23.3 29.9,26.7 28.7,30.0 C27.4,33.3 26.6,36.7 26.5,40.0 C26.4,43.3 27.3,46.7 28.0,50.0 C28.8,53.3 30.2,56.7 30.7,60.0 C31.2,63.3 31.4,66.7 31.1,70.0 C30.7,73.3 29.6,76.7 28.6,80.0 C27.7,83.3 26.4,86.7 25.6,90.0 C24.9,93.3 24.4,96.7 24.0,100.0 C23.7,103.3 23.8,106.7 23.3,110.0 C22.8,113.3 22.2,116.7 21.0,120.0 C19.8,123.3 17.8,126.7 16.2,130.0 C14.5,133.3 12.2,136.7 11.2,140.0 C10.1,143.3 9.5,146.7 9.9,150.0 C10.4,153.3 12.1,156.7 13.9,160.0 C15.7,163.3 18.7,166.7 20.8,170.0 C22.9,173.3 25.1,176.7 26.5,180.0 C27.9,183.3 28.5,186.7 29.1,190.0 C29.6,193.3 29.5,196.7 29.9,200.0 C30.2,203.3 30.7,206.7 31.3,210.0 C32.0,213.3 33.2,216.7 33.8,220.0 C34.4,223.3 35.1,226.7 35.1,230.0 C35.0,233.3 34.2,236.7 33.3,240.0 C32.4,243.3 30.6,246.7 29.6,250.0 C28.7,253.3 27.6,256.7 27.5,260.0 C27.5,263.3 28.3,266.7 29.3,270.0 C30.3,273.3 32.3,276.7 33.5,280.0 C34.6,283.3 35.9,286.7 36.1,290.0 C36.3,293.3 35.6,296.7 34.6,300.0 C33.5,303.3 31.4,306.7 29.8,310.0 C28.3,313.3 26.4,316.7 25.1,320.0 C23.8,323.3 23.0,326.7 22.2,330.0 C21.4,333.3 21.0,336.7 20.2,340.0 C19.3,343.3 18.2,346.7 17.0,350.0 C15.7,353.3 13.9,356.7 12.8,360.0 C11.7,363.3 10.4,366.7 10.4,370.0 C10.4,373.3 11.3,376.7 12.7,380.0 C14.1,383.3 16.8,386.7 19.0,390.0 C21.1,393.3 23.9,396.7 25.5,400.0 C27.1,403.3 28.2,406.7 28.6,410.0 C29.1,413.3 28.4,416.7 28.2,420.0 C27.9,423.3 27.1,426.7 27.0,430.0 C26.9,433.3 27.2,436.7 27.6,440.0 C28.1,443.3 29.2,446.7 29.8,450.0 C30.4,453.3 31.1,456.7 31.2,460.0 C31.3,463.3 30.8,466.7 30.5,470.0 C30.2,473.3 29.4,476.7 29.5,480.0 C29.5,483.3 29.9,486.7 30.9,490.0 C31.8,493.3 33.7,496.7 35.0,500.0 C36.4,503.3 38.3,506.7 39.0,510.0 C39.6,513.3 39.8,516.7 38.9,520.0 C38.1,523.3 36.0,526.7 34.0,530.0 C32.0,533.3 29.1,536.7 27.1,540.0 C25.0,543.3 23.1,546.7 21.8,550.0 C20.5,553.3 20.0,556.7 19.4,560.0 C18.8,563.3 18.6,566.7 18.0,570.0 C17.4,573.3 16.6,576.7 15.8,580.0 C15.1,583.3 13.9,586.7 13.6,590.0 C13.2,593.3 13.8,598.3 13.8,600.0 L100,600 Z" fill="rgba(255,255,255,.22)"/><path d="M100,0 L53.3,0 C53.1,1.7 52.7,6.7 52.2,10.0 C51.6,13.3 50.5,16.7 49.9,20.0 C49.4,23.3 49.0,26.7 49.0,30.0 C48.9,33.3 49.5,36.7 49.5,40.0 C49.5,43.3 49.8,46.7 49.1,50.0 C48.4,53.3 47.0,56.7 45.3,60.0 C43.5,63.3 40.7,66.7 38.6,70.0 C36.6,73.3 34.2,76.7 33.1,80.0 C32.0,83.3 31.7,86.7 32.1,90.0 C32.5,93.3 34.3,96.7 35.7,100.0 C37.2,103.3 39.4,106.7 40.8,110.0 C42.3,113.3 43.5,116.7 44.4,120.0 C45.4,123.3 45.7,126.7 46.5,130.0 C47.2,133.3 47.9,136.7 49.0,140.0 C50.1,143.3 51.8,146.7 53.1,150.0 C54.4,153.3 56.1,156.7 56.9,160.0 C57.6,163.3 57.9,166.7 57.5,170.0 C57.1,173.3 55.5,176.7 54.4,180.0 C53.2,183.3 51.3,186.7 50.5,190.0 C49.7,193.3 49.2,196.7 49.5,200.0 C49.8,203.3 51.2,206.7 52.4,210.0 C53.5,213.3 55.4,216.7 56.3,220.0 C57.2,223.3 57.9,226.7 57.8,230.0 C57.8,233.3 56.8,236.7 55.9,240.0 C55.1,243.3 53.6,246.7 52.7,250.0 C51.8,253.3 51.1,256.7 50.5,260.0 C49.9,263.3 49.8,266.7 49.0,270.0 C48.3,273.3 47.4,276.7 46.0,280.0 C44.6,283.3 42.3,286.7 40.4,290.0 C38.4,293.3 35.7,296.7 34.3,300.0 C32.8,303.3 31.7,306.7 31.7,310.0 C31.7,313.3 32.9,316.7 34.3,320.0 C35.7,323.3 38.3,326.7 40.1,330.0 C41.9,333.3 43.9,336.7 45.1,340.0 C46.2,343.3 46.6,346.7 47.0,350.0 C47.3,353.3 46.9,356.7 47.1,360.0 C47.3,363.3 47.6,366.7 48.1,370.0 C48.7,373.3 49.9,376.7 50.7,380.0 C51.4,383.3 52.4,386.7 52.7,390.0 C52.9,393.3 52.7,396.7 52.2,400.0 C51.8,403.3 50.5,406.7 50.0,410.0 C49.5,413.3 48.8,416.7 49.2,420.0 C49.6,423.3 50.8,426.7 52.2,430.0 C53.6,433.3 56.1,436.7 57.6,440.0 C59.2,443.3 61.0,446.7 61.6,450.0 C62.1,453.3 61.8,456.7 61.0,460.0 C60.2,463.3 58.2,466.7 56.7,470.0 C55.2,473.3 53.2,476.7 51.8,480.0 C50.5,483.3 49.5,486.7 48.5,490.0 C47.6,493.3 47.1,496.7 46.1,500.0 C45.1,503.3 43.9,506.7 42.4,510.0 C41.0,513.3 39.0,516.7 37.6,520.0 C36.2,523.3 34.5,526.7 34.1,530.0 C33.7,533.3 34.0,536.7 34.9,540.0 C35.8,543.3 38.1,546.7 39.7,550.0 C41.4,553.3 43.8,556.7 45.1,560.0 C46.3,563.3 47.1,566.7 47.3,570.0 C47.4,573.3 46.5,576.7 45.9,580.0 C45.4,583.3 44.2,586.7 43.9,590.0 C43.6,593.3 44.1,598.3 44.2,600.0 L100,600 Z" fill="rgba(255,255,255,.45)"/><path d="M100,0 L66.1,0 C65.1,1.7 61.6,6.7 60.2,10.0 C58.8,13.3 57.8,16.7 57.7,20.0 C57.6,23.3 58.6,26.7 59.7,30.0 C60.7,33.3 62.6,36.7 63.8,40.0 C65.1,43.3 66.4,46.7 67.3,50.0 C68.1,53.3 68.5,56.7 69.2,60.0 C69.8,63.3 70.2,66.7 71.1,70.0 C72.0,73.3 73.3,76.7 74.5,80.0 C75.7,83.3 77.4,86.7 78.4,90.0 C79.3,93.3 80.1,96.7 80.0,100.0 C80.0,103.3 79.1,106.7 78.2,110.0 C77.3,113.3 75.6,116.7 74.7,120.0 C73.9,123.3 73.0,126.7 73.1,130.0 C73.1,133.3 74.0,136.7 74.9,140.0 C75.9,143.3 77.7,146.7 78.7,150.0 C79.7,153.3 80.8,156.7 81.0,160.0 C81.3,163.3 80.8,166.7 80.3,170.0 C79.8,173.3 78.5,176.7 77.8,180.0 C77.0,183.3 76.2,186.7 75.6,190.0 C75.1,193.3 75.0,196.7 74.4,200.0 C73.8,203.3 73.4,206.7 72.3,210.0 C71.1,213.3 69.4,216.7 67.7,220.0 C65.9,223.3 63.4,226.7 61.8,230.0 C60.2,233.3 58.5,236.7 58.0,240.0 C57.5,243.3 57.9,246.7 58.7,250.0 C59.6,253.3 61.6,256.7 63.1,260.0 C64.6,263.3 66.6,266.7 67.8,270.0 C69.0,273.3 69.7,276.7 70.1,280.0 C70.5,283.3 70.2,286.7 70.4,290.0 C70.5,293.3 70.5,296.7 70.9,300.0 C71.3,303.3 72.2,306.7 72.9,310.0 C73.6,313.3 74.7,316.7 75.1,320.0 C75.6,323.3 75.7,326.7 75.4,330.0 C75.2,333.3 74.2,336.7 73.7,340.0 C73.2,343.3 72.4,346.7 72.5,350.0 C72.6,353.3 73.2,356.7 74.3,360.0 C75.4,363.3 77.5,366.7 79.0,370.0 C80.6,373.3 82.6,376.7 83.5,380.0 C84.4,383.3 84.8,386.7 84.5,390.0 C84.2,393.3 82.8,396.7 81.7,400.0 C80.5,403.3 78.7,406.7 77.4,410.0 C76.2,413.3 75.1,416.7 74.2,420.0 C73.3,423.3 72.9,426.7 72.1,430.0 C71.2,433.3 70.4,436.7 69.1,440.0 C67.9,443.3 66.1,446.7 64.7,450.0 C63.3,453.3 61.5,456.7 60.7,460.0 C59.9,463.3 59.5,466.7 59.9,470.0 C60.4,473.3 61.9,476.7 63.2,480.0 C64.6,483.3 66.7,486.7 68.0,490.0 C69.3,493.3 70.4,496.7 70.7,500.0 C71.1,503.3 70.6,506.7 70.1,510.0 C69.7,513.3 68.6,516.7 68.1,520.0 C67.7,523.3 67.4,526.7 67.6,530.0 C67.8,533.3 68.7,536.7 69.3,540.0 C70.0,543.3 71.0,546.7 71.6,550.0 C72.1,553.3 72.3,556.7 72.5,560.0 C72.6,563.3 72.3,566.7 72.6,570.0 C72.9,573.3 73.2,576.7 74.2,580.0 C75.2,583.3 77.0,586.7 78.6,590.0 C80.2,593.3 83.0,598.3 83.9,600.0 L100,600 Z" fill="#fff"/></svg>
+                <svg class="lg-wave lg-wave-h" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0,100 L0,39.0 C1.7,38.9 6.7,39.3 10.0,38.5 C13.3,37.6 16.7,35.6 20.0,34.0 C23.3,32.3 26.7,29.9 30.0,28.7 C33.3,27.4 36.7,26.6 40.0,26.5 C43.3,26.4 46.7,27.3 50.0,28.0 C53.3,28.8 56.7,30.2 60.0,30.7 C63.3,31.2 66.7,31.4 70.0,31.1 C73.3,30.7 76.7,29.6 80.0,28.6 C83.3,27.7 86.7,26.4 90.0,25.6 C93.3,24.9 96.7,24.4 100.0,24.0 C103.3,23.7 106.7,23.8 110.0,23.3 C113.3,22.8 116.7,22.2 120.0,21.0 C123.3,19.8 126.7,17.8 130.0,16.2 C133.3,14.5 136.7,12.2 140.0,11.2 C143.3,10.1 146.7,9.5 150.0,9.9 C153.3,10.4 156.7,12.1 160.0,13.9 C163.3,15.7 166.7,18.7 170.0,20.8 C173.3,22.9 176.7,25.1 180.0,26.5 C183.3,27.9 186.7,28.5 190.0,29.1 C193.3,29.6 196.7,29.5 200.0,29.9 C203.3,30.2 206.7,30.7 210.0,31.3 C213.3,32.0 216.7,33.2 220.0,33.8 C223.3,34.4 226.7,35.1 230.0,35.1 C233.3,35.0 236.7,34.2 240.0,33.3 C243.3,32.4 246.7,30.6 250.0,29.6 C253.3,28.7 256.7,27.6 260.0,27.5 C263.3,27.5 266.7,28.3 270.0,29.3 C273.3,30.3 276.7,32.3 280.0,33.5 C283.3,34.6 286.7,35.9 290.0,36.1 C293.3,36.3 296.7,35.6 300.0,34.6 C303.3,33.5 306.7,31.4 310.0,29.8 C313.3,28.3 316.7,26.4 320.0,25.1 C323.3,23.8 326.7,23.0 330.0,22.2 C333.3,21.4 336.7,21.0 340.0,20.2 C343.3,19.3 346.7,18.2 350.0,17.0 C353.3,15.7 356.7,13.9 360.0,12.8 C363.3,11.7 366.7,10.4 370.0,10.4 C373.3,10.4 376.7,11.3 380.0,12.7 C383.3,14.1 386.7,16.8 390.0,19.0 C393.3,21.1 396.7,23.9 400.0,25.5 C403.3,27.1 406.7,28.2 410.0,28.6 C413.3,29.1 416.7,28.4 420.0,28.2 C423.3,27.9 426.7,27.1 430.0,27.0 C433.3,26.9 436.7,27.2 440.0,27.6 C443.3,28.1 446.7,29.2 450.0,29.8 C453.3,30.4 456.7,31.1 460.0,31.2 C463.3,31.3 466.7,30.8 470.0,30.5 C473.3,30.2 476.7,29.4 480.0,29.5 C483.3,29.5 486.7,29.9 490.0,30.9 C493.3,31.8 496.7,33.7 500.0,35.0 C503.3,36.4 506.7,38.3 510.0,39.0 C513.3,39.6 516.7,39.8 520.0,38.9 C523.3,38.1 526.7,36.0 530.0,34.0 C533.3,32.0 536.7,29.1 540.0,27.1 C543.3,25.0 546.7,23.1 550.0,21.8 C553.3,20.5 556.7,20.0 560.0,19.4 C563.3,18.8 566.7,18.6 570.0,18.0 C573.3,17.4 576.7,16.6 580.0,15.8 C583.3,15.1 586.7,13.9 590.0,13.6 C593.3,13.2 598.3,13.8 600.0,13.8 L600,100 Z" fill="rgba(255,255,255,.22)"/><path d="M0,100 L0,53.3 C1.7,53.1 6.7,52.7 10.0,52.2 C13.3,51.6 16.7,50.5 20.0,49.9 C23.3,49.4 26.7,49.0 30.0,49.0 C33.3,48.9 36.7,49.5 40.0,49.5 C43.3,49.5 46.7,49.8 50.0,49.1 C53.3,48.4 56.7,47.0 60.0,45.3 C63.3,43.5 66.7,40.7 70.0,38.6 C73.3,36.6 76.7,34.2 80.0,33.1 C83.3,32.0 86.7,31.7 90.0,32.1 C93.3,32.5 96.7,34.3 100.0,35.7 C103.3,37.2 106.7,39.4 110.0,40.8 C113.3,42.3 116.7,43.5 120.0,44.4 C123.3,45.4 126.7,45.7 130.0,46.5 C133.3,47.2 136.7,47.9 140.0,49.0 C143.3,50.1 146.7,51.8 150.0,53.1 C153.3,54.4 156.7,56.1 160.0,56.9 C163.3,57.6 166.7,57.9 170.0,57.5 C173.3,57.1 176.7,55.5 180.0,54.4 C183.3,53.2 186.7,51.3 190.0,50.5 C193.3,49.7 196.7,49.2 200.0,49.5 C203.3,49.8 206.7,51.2 210.0,52.4 C213.3,53.5 216.7,55.4 220.0,56.3 C223.3,57.2 226.7,57.9 230.0,57.8 C233.3,57.8 236.7,56.8 240.0,55.9 C243.3,55.1 246.7,53.6 250.0,52.7 C253.3,51.8 256.7,51.1 260.0,50.5 C263.3,49.9 266.7,49.8 270.0,49.0 C273.3,48.3 276.7,47.4 280.0,46.0 C283.3,44.6 286.7,42.3 290.0,40.4 C293.3,38.4 296.7,35.7 300.0,34.3 C303.3,32.8 306.7,31.7 310.0,31.7 C313.3,31.7 316.7,32.9 320.0,34.3 C323.3,35.7 326.7,38.3 330.0,40.1 C333.3,41.9 336.7,43.9 340.0,45.1 C343.3,46.2 346.7,46.6 350.0,47.0 C353.3,47.3 356.7,46.9 360.0,47.1 C363.3,47.3 366.7,47.6 370.0,48.1 C373.3,48.7 376.7,49.9 380.0,50.7 C383.3,51.4 386.7,52.4 390.0,52.7 C393.3,52.9 396.7,52.7 400.0,52.2 C403.3,51.8 406.7,50.5 410.0,50.0 C413.3,49.5 416.7,48.8 420.0,49.2 C423.3,49.6 426.7,50.8 430.0,52.2 C433.3,53.6 436.7,56.1 440.0,57.6 C443.3,59.2 446.7,61.0 450.0,61.6 C453.3,62.1 456.7,61.8 460.0,61.0 C463.3,60.2 466.7,58.2 470.0,56.7 C473.3,55.2 476.7,53.2 480.0,51.8 C483.3,50.5 486.7,49.5 490.0,48.5 C493.3,47.6 496.7,47.1 500.0,46.1 C503.3,45.1 506.7,43.9 510.0,42.4 C513.3,41.0 516.7,39.0 520.0,37.6 C523.3,36.2 526.7,34.5 530.0,34.1 C533.3,33.7 536.7,34.0 540.0,34.9 C543.3,35.8 546.7,38.1 550.0,39.7 C553.3,41.4 556.7,43.8 560.0,45.1 C563.3,46.3 566.7,47.1 570.0,47.3 C573.3,47.4 576.7,46.5 580.0,45.9 C583.3,45.4 586.7,44.2 590.0,43.9 C593.3,43.6 598.3,44.1 600.0,44.2 L600,100 Z" fill="rgba(255,255,255,.45)"/><path d="M0,100 L0,66.1 C1.7,65.1 6.7,61.6 10.0,60.2 C13.3,58.8 16.7,57.8 20.0,57.7 C23.3,57.6 26.7,58.6 30.0,59.7 C33.3,60.7 36.7,62.6 40.0,63.8 C43.3,65.1 46.7,66.4 50.0,67.3 C53.3,68.1 56.7,68.5 60.0,69.2 C63.3,69.8 66.7,70.2 70.0,71.1 C73.3,72.0 76.7,73.3 80.0,74.5 C83.3,75.7 86.7,77.4 90.0,78.4 C93.3,79.3 96.7,80.1 100.0,80.0 C103.3,80.0 106.7,79.1 110.0,78.2 C113.3,77.3 116.7,75.6 120.0,74.7 C123.3,73.9 126.7,73.0 130.0,73.1 C133.3,73.1 136.7,74.0 140.0,74.9 C143.3,75.9 146.7,77.7 150.0,78.7 C153.3,79.7 156.7,80.8 160.0,81.0 C163.3,81.3 166.7,80.8 170.0,80.3 C173.3,79.8 176.7,78.5 180.0,77.8 C183.3,77.0 186.7,76.2 190.0,75.6 C193.3,75.1 196.7,75.0 200.0,74.4 C203.3,73.8 206.7,73.4 210.0,72.3 C213.3,71.1 216.7,69.4 220.0,67.7 C223.3,65.9 226.7,63.4 230.0,61.8 C233.3,60.2 236.7,58.5 240.0,58.0 C243.3,57.5 246.7,57.9 250.0,58.7 C253.3,59.6 256.7,61.6 260.0,63.1 C263.3,64.6 266.7,66.6 270.0,67.8 C273.3,69.0 276.7,69.7 280.0,70.1 C283.3,70.5 286.7,70.2 290.0,70.4 C293.3,70.5 296.7,70.5 300.0,70.9 C303.3,71.3 306.7,72.2 310.0,72.9 C313.3,73.6 316.7,74.7 320.0,75.1 C323.3,75.6 326.7,75.7 330.0,75.4 C333.3,75.2 336.7,74.2 340.0,73.7 C343.3,73.2 346.7,72.4 350.0,72.5 C353.3,72.6 356.7,73.2 360.0,74.3 C363.3,75.4 366.7,77.5 370.0,79.0 C373.3,80.6 376.7,82.6 380.0,83.5 C383.3,84.4 386.7,84.8 390.0,84.5 C393.3,84.2 396.7,82.8 400.0,81.7 C403.3,80.5 406.7,78.7 410.0,77.4 C413.3,76.2 416.7,75.1 420.0,74.2 C423.3,73.3 426.7,72.9 430.0,72.1 C433.3,71.2 436.7,70.4 440.0,69.1 C443.3,67.9 446.7,66.1 450.0,64.7 C453.3,63.3 456.7,61.5 460.0,60.7 C463.3,59.9 466.7,59.5 470.0,59.9 C473.3,60.4 476.7,61.9 480.0,63.2 C483.3,64.6 486.7,66.7 490.0,68.0 C493.3,69.3 496.7,70.4 500.0,70.7 C503.3,71.1 506.7,70.6 510.0,70.1 C513.3,69.7 516.7,68.6 520.0,68.1 C523.3,67.7 526.7,67.4 530.0,67.6 C533.3,67.8 536.7,68.7 540.0,69.3 C543.3,70.0 546.7,71.0 550.0,71.6 C553.3,72.1 556.7,72.3 560.0,72.5 C563.3,72.6 566.7,72.3 570.0,72.6 C573.3,72.9 576.7,73.2 580.0,74.2 C583.3,75.2 586.7,77.0 590.0,78.6 C593.3,80.2 598.3,83.0 600.0,83.9 L600,100 Z" fill="#fff"/></svg>
+            </section>
+            <section class="lg-right">
+                <!-- MASUK -->
+                <div class="lg-view" id="lgv_login">
+                    <h1 class="lg-title">Masuk ke akun Anda</h1>
+                    <div class="lg-alert" id="login_alert" role="alert" aria-live="assertive" hidden></div>
+                    <form id="formLogin" onsubmit="handleLogin(event)" autocomplete="on">
+                        <label class="lg-field"><span class="lg-label">Email atau ID Login</span><input type="text" id="login_email" placeholder="Email atau ID Login (mis. NIM)" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+                        <label class="lg-field"><span class="lg-label">Password</span><span class="lg-pw"><input type="password" id="login_password" placeholder="Masukkan password" required autocomplete="current-password"><button type="button" class="lg-eye bi bi-eye" onclick="lgToggleSandi(this)" aria-label="Tampilkan password" tabindex="-1"></button></span></label>
+                        <div class="lg-aside"><a href="javascript:void(0)" onclick="lgTampil('lupa')">Lupa password?</a></div>
+                        <div class="lg-actions">
+                            <button type="submit" class="lg-btn lg-btn-primary btn-login" id="btn-login-submit">MASUK</button>
+                            <button type="button" class="lg-btn lg-btn-ghost lg-need-daftar" onclick="lgTampil('daftar')">Buat Akun</button>
+                        </div>
+                    </form>
+                    <p class="lg-note" id="lg_keterangan" hidden></p>
+                </div>
+                <!-- DAFTAR -->
+                <div class="lg-view" id="lgv_daftar" hidden>
+                    <h1 class="lg-title">Buat akun Anda</h1>
+                    <form id="formDaftar" onsubmit="lgDaftar(event)" autocomplete="off">
+                        <label class="lg-field"><span class="lg-label">Nama Lengkap</span><input type="text" id="reg_nama" placeholder="Masukkan nama lengkap" maxlength="80" required autocomplete="name"></label>
+                        <label class="lg-field" id="reg_prodi_wrap" hidden><span class="lg-label">Program Studi / Unit <small>(opsional, diverifikasi admin)</small></span><select id="reg_prodi"><option value="">Pilih program studi</option></select></label>
+                        <label class="lg-field"><span class="lg-label">Alamat Email</span><input type="email" id="reg_email" placeholder="Masukkan email aktif" maxlength="120" required autocomplete="email"></label>
+                        <label class="lg-field"><span class="lg-label">No. HP <small>(opsional)</small></span><input type="tel" id="reg_hp" placeholder="08xxxxxxxxxx" maxlength="20" autocomplete="tel"></label>
+                        <label class="lg-field"><span class="lg-label">Password</span><span class="lg-pw"><input type="password" id="reg_password" placeholder="Min. 8 karakter, huruf dan angka" maxlength="200" required autocomplete="new-password" oninput="lgKekuatan(this.value)"><button type="button" class="lg-eye bi bi-eye" onclick="lgToggleSandi(this)" aria-label="Tampilkan password" tabindex="-1"></button></span><span class="lg-meter" id="reg_meter" aria-hidden="true"><i></i></span></label>
+                        <input type="text" id="reg_jebakan" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
+                        <p class="lg-note"><i class="bi bi-info-circle"></i> Email akan diverifikasi dengan kode, lalu akun menunggu persetujuan admin.</p>
+                        <div class="lg-actions">
+                            <button type="submit" class="lg-btn lg-btn-primary" id="btn-daftar">DAFTAR</button>
+                            <button type="button" class="lg-btn lg-btn-ghost" onclick="lgTampil('login')">Masuk</button>
+                        </div>
+                    </form>
+                </div>
+                <!-- VERIFIKASI -->
+                <div class="lg-view" id="lgv_verif" hidden>
+                    <h1 class="lg-title">Verifikasi email</h1>
+                    <p class="lg-sub">Kami mengirim kode 6 digit ke <b id="verif_email_teks"></b>. Cek juga folder spam.</p>
+                    <form id="formVerif" onsubmit="lgVerifikasi(event)" autocomplete="off">
+                        <label class="lg-field"><span class="lg-label">Kode verifikasi</span><input type="text" id="verif_kode" class="lg-kode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autocomplete="one-time-code"></label>
+                        <div class="lg-aside"><button type="button" class="lg-link" id="btn-kirim-ulang" onclick="lgKirimUlang()">Kirim ulang kode</button></div>
+                        <div class="lg-actions">
+                            <button type="submit" class="lg-btn lg-btn-primary" id="btn-verif">VERIFIKASI</button>
+                            <button type="button" class="lg-btn lg-btn-ghost" onclick="lgTampil('login')">Batal</button>
+                        </div>
+                    </form>
+                </div>
+                <!-- LUPA PASSWORD -->
+                <div class="lg-view" id="lgv_lupa" hidden>
+                    <h1 class="lg-title">Lupa password</h1>
+                    <p class="lg-sub">Masukkan email akun Anda. Kami akan mengirim kode untuk membuat password baru.</p>
+                    <form id="formLupa" onsubmit="lgLupa(event)" autocomplete="off">
+                        <label class="lg-field"><span class="lg-label">Email</span><input type="email" id="lupa_email" placeholder="Masukkan email akun" maxlength="120" required autocomplete="email"></label>
+                        <div class="lg-actions">
+                            <button type="submit" class="lg-btn lg-btn-primary" id="btn-lupa">KIRIM KODE</button>
+                            <button type="button" class="lg-btn lg-btn-ghost" onclick="lgTampil('login')">Kembali</button>
+                        </div>
+                    </form>
+                </div>
+                <!-- RESET PASSWORD -->
+                <div class="lg-view" id="lgv_reset" hidden>
+                    <h1 class="lg-title">Password baru</h1>
+                    <p class="lg-sub">Masukkan kode yang dikirim ke <b id="reset_email_teks"></b> dan password baru Anda.</p>
+                    <form id="formReset" onsubmit="lgReset(event)" autocomplete="off">
+                        <label class="lg-field"><span class="lg-label">Kode</span><input type="text" id="reset_kode" class="lg-kode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autocomplete="one-time-code"></label>
+                        <label class="lg-field"><span class="lg-label">Password baru</span><span class="lg-pw"><input type="password" id="reset_password" placeholder="Min. 8 karakter, huruf dan angka" maxlength="200" required autocomplete="new-password" oninput="lgKekuatan(this.value, 'reset_meter')"><button type="button" class="lg-eye bi bi-eye" onclick="lgToggleSandi(this)" aria-label="Tampilkan password" tabindex="-1"></button></span><span class="lg-meter" id="reset_meter" aria-hidden="true"><i></i></span></label>
+                        <div class="lg-actions">
+                            <button type="submit" class="lg-btn lg-btn-primary" id="btn-reset">UBAH PASSWORD</button>
+                            <button type="button" class="lg-btn lg-btn-ghost" onclick="lgTampil('login')">Batal</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <div id="app-container">
+
+        <!-- Mobile Top Bar -->
+        <div class="mobile-topbar" id="mobileTopbar" style="display:none;">
+            <button class="btn-ham" onclick="toggleMobileSidebar()" id="btnHam"><i class="bi bi-list"></i></button>
+            <span class="brand-m"><i class="bi bi-ui-checks-grid" style="font-size:.95rem;margin-right:5px;background:none;-webkit-text-fill-color:#667eea;"></i><span id="app_judul_m">SIMRAPAT</span></span>
+            <span id="clock_m" style="font-size:.75rem;color:var(--text-muted);"></span>
+            <button type="button" class="ntf-bell d-none" id="ntfBellM" onclick="ntfToggle(event)" aria-label="Notifikasi" title="Notifikasi"><i class="bi bi-bell"></i><span class="ntf-badge d-none" id="ntfBadgeM"></span></button>
+        </div>
+        <div class="ntf-panel" id="ntfPanel" style="display:none;" role="dialog" aria-label="Notifikasi"></div>
+        <div class="menu-palet" id="menuPalet" style="display:none;" onclick="if(event.target===this)tutupPaletMenu()">
+            <div class="menu-palet-box" role="dialog" aria-modal="true" aria-label="Cari menu">
+                <div class="menu-palet-input"><i class="bi bi-search"></i><input type="text" id="menuPaletInput" placeholder="Ketik nama menu…" autocomplete="off" oninput="isiPaletMenu(this.value)"><kbd class="nav-kbd">Esc</kbd></div>
+                <div class="menu-palet-list" id="menuPaletList"></div>
+            </div>
+        </div>
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeMobileSidebar()"></div>
+
+        <div class="sidebar shadow-sm" id="sidebar">
+            <div class="brand-logo">
+                <span class="brand-text" style="background:linear-gradient(135deg,#667eea,#764ba2);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:900;font-size:1.1rem;">
+                    <i class="bi bi-ui-checks-grid" style="-webkit-text-fill-color:#667eea;margin-right:6px;"></i><span id="app_judul">SIMRAPAT</span>
+                </span>
+                <i class="bi bi-list toggle-btn" id="sidebarToggle" role="button" tabindex="0" aria-label="Ciutkan/lebarkan menu" title="Ciutkan / lebarkan menu" onclick="toggleSidebar()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleSidebar();}"></i>
+            </div>
+            <div class="brand-sub" id="app_subjudul" hidden></div>
+            <div class="user-card">
+                <img src="" id="ui_user_photo" class="user-profile-img" alt="User">
+                <div class="user-info">
+                    <div class="fw-bold text-dark" id="ui_user_name" style="font-size:.88rem;">Memuat...</div>
+                    <span class="badge mt-1" id="ui_user_role" style="background:linear-gradient(135deg,#667eea,#764ba2);font-size:.68rem;">Role</span>
+                    <div class="mt-1"><span class="edit-profile-link" onclick="bukaEditProfile()"><i class="bi bi-pencil-square"></i> Edit Profil</span></div>
+                </div>
+                <button type="button" class="ntf-bell d-none" id="ntfBell" onclick="ntfToggle(event)" aria-label="Notifikasi" title="Notifikasi"><i class="bi bi-bell"></i><span class="ntf-badge d-none" id="ntfBadge"></span></button>
+            </div>
+            <nav class="nav-scroll" id="sidebarNav" aria-label="Navigasi utama">
+                <button type="button" class="nav-search" id="navSearchBtn" onclick="bukaPaletMenu()" title="Cari menu (Ctrl+K)" aria-label="Cari menu">
+                    <i class="bi bi-search"></i><span class="nav-text">Cari menu…</span><kbd class="nav-kbd">Ctrl K</kbd>
+                </button>
+                <div class="nav-group nav-group-fav" id="navFavGroup" data-grup="favorit" style="display:none;">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-star-fill nav-group-ico"></i><span class="nav-group-title">Favorit</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items" id="navFavItems"></ul>
+                </div>
+                <div class="nav-group" data-grup="utama">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-house-door nav-group-ico"></i><span class="nav-group-title">Utama</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item"><a class="nav-link active" href="javascript:void(0)" onclick="switchMenu('dashboard',this)" title="Dashboard"><i class="bi bi-speedometer2"></i><span class="nav-text">Dashboard</span></a></li>
+
+                    </ul>
+                </div>
+                <div class="nav-group" data-grup="layanan-surat">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-send-check nav-group-ico"></i><span class="nav-group-title">Layanan Surat</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('layanan-beranda',this)" title="Layanan Surat"><i class="bi bi-grid-1x2"></i><span class="nav-text">Layanan Surat</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('layanan-tiket',this)" title="Tiket Saya"><i class="bi bi-ticket-perforated"></i><span class="nav-text">Tiket Saya</span><span class="badge rounded-pill bg-danger ms-auto d-none" id="badgeLayananTiket"></span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('layanan-antrean',this)" title="Antrean Layanan"><i class="bi bi-inboxes"></i><span class="nav-text">Antrean Layanan</span><span class="badge rounded-pill ms-auto d-none ly-badge-baru" id="badgeLayananBaru" title="Ajuan baru masuk (belum dibuka)"></span><span class="badge rounded-pill bg-danger ms-1 d-none" id="badgeLayananAntrean" title="Perlu tindakan"></span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('layanan-legal-antrean',this)" title="Antrean Legalisasi"><i class="bi bi-patch-check"></i><span class="nav-text">Antrean Legalisasi</span><span class="badge rounded-pill ms-auto d-none ly-badge-baru" id="badgeLegalBaru" title="Ajuan legalisasi baru masuk (belum dibuka)"></span><span class="badge rounded-pill bg-danger ms-1 d-none" id="badgeLegalAntrean" title="Perlu tindakan"></span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('layanan-laporan',this)" title="Laporan Layanan"><i class="bi bi-bar-chart-line"></i><span class="nav-text">Laporan Layanan</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('layanan-kelola',this)" title="Kelola Layanan"><i class="bi bi-sliders"></i><span class="nav-text">Kelola Layanan</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('layanan-legal-kelola',this)" title="Kelola Legalisasi"><i class="bi bi-gear-wide-connected"></i><span class="nav-text">Kelola Legalisasi</span></a></li>
+                    </ul>
+                </div>
+                <div class="nav-group" data-grup="rapat">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-calendar-event nav-group-ico"></i><span class="nav-group-title">Rapat</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('input-form',this)" title="Input Agenda"><i class="bi bi-calendar-plus"></i><span class="nav-text">Input Agenda Baru</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('generate-berkas',this)" title="Generate Berkas"><i class="bi bi-file-earmark-pdf"></i><span class="nav-text">Generate Berkas</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('kalender-reminder',this)" title="Pengingat Kalender"><i class="bi bi-bell"></i><span class="nav-text">Pengingat Kalender</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('laporan-export',this)" title="Laporan"><i class="bi bi-graph-up-arrow"></i><span class="nav-text">Laporan & Cetak</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('notulen',this)" title="Notulen"><i class="bi bi-journal-text"></i><span class="nav-text">Notulen Rapat</span></a></li>
+
+                    </ul>
+                </div>
+                <div class="nav-group" data-grup="surat-tugas">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-envelope-paper nav-group-ico"></i><span class="nav-group-title">Surat Tugas</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('st-input',this)" title="Input Surat Tugas"><i class="bi bi-file-earmark-plus"></i><span class="nav-text">Input Surat Tugas</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('st-generate',this)" title="Generate Surat Tugas"><i class="bi bi-file-earmark-text"></i><span class="nav-text">Generate Surat Tugas</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('st-monitoring',this)" title="Monitoring Surat Tugas"><i class="bi bi-activity"></i><span class="nav-text">Monitoring Surat Tugas</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('laporan-st',this)" title="Laporan Surat Tugas"><i class="bi bi-clipboard2-data"></i><span class="nav-text">Laporan Surat Tugas</span></a></li>
+
+                    </ul>
+                </div>
+                <div class="nav-group" data-grup="surat-tugas-panitia">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-person-badge nav-group-ico"></i><span class="nav-group-title">Surat Tugas Panitia</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item">
+                        <a class="nav-link" href="javascript:void(0)" onclick="switchMenu('st-panitia-input',this)" title="Input Surat Tugas Panitia">
+                            <i class="bi bi-file-earmark-person"></i><span class="nav-text">Input Surat Tugas Panitia</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="javascript:void(0)" onclick="switchMenu('st-panitia-list',this)" title="Daftar Surat Tugas Panitia">
+                            <i class="bi bi-card-list"></i><span class="nav-text">Daftar Surat Tugas Panitia</span>
+                        </a>
+                    </li>
+
+                    </ul>
+                </div>
+                <div class="nav-group" data-grup="administrasi-surat">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-folder2-open nav-group-ico"></i><span class="nav-group-title">Administrasi Surat</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('nomor-surat',this)" title="Nomor Surat"><i class="bi bi-hash"></i><span class="nav-text">Nomor Surat</span></a></li>
+
+                    </ul>
+                </div>
+                <div class="nav-group" data-grup="ruang-dan-jadwal">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-building nav-group-ico"></i><span class="nav-group-title">Ruang &amp; Jadwal</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="ruang" onclick="switchMenu('ruang-status',this)" title="Ketersediaan Ruang"><i class="bi bi-building-check"></i><span class="nav-text">Ketersediaan Ruang</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="ruang" onclick="switchMenu('ruang-jadwal',this)" title="Jadwal Harian Ruang"><i class="bi bi-calendar-day"></i><span class="nav-text">Jadwal Harian Ruang</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="ruang" onclick="switchMenu('ruang-kalender',this)" title="Kalender Ruang dan Rapat"><i class="bi bi-calendar3"></i><span class="nav-text">Kalender Ruang &amp; Rapat</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="ruang" onclick="switchMenu('ruang-pesan',this)" title="Pemesanan Ruang"><i class="bi bi-bookmark-check"></i><span class="nav-text">Pemesanan Ruang</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="ruang" onclick="switchMenu('ruang-laporan',this)" title="Kepadatan Ruang"><i class="bi bi-grid-3x3-gap"></i><span class="nav-text">Kepadatan Ruang</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="ruang-kelola" onclick="switchMenu('ruang-kelola',this)" title="Pengaturan Ruang"><i class="bi bi-building-gear"></i><span class="nav-text">Pengaturan Ruang</span></a></li>
+
+                    </ul>
+                </div>
+                <div class="nav-group" data-grup="aset-logistik">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-boxes nav-group-ico"></i><span class="nav-group-title">Aset &amp; Logistik</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="aset-pinjam" data-semua="1" onclick="switchMenu('aset-pinjam',this)" title="Peminjaman Aset"><i class="bi bi-bag-check"></i><span class="nav-text">Peminjaman Aset</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="aset-antrean" onclick="switchMenu('aset-antrean',this)" title="Antrean Peminjaman"><i class="bi bi-list-check"></i><span class="nav-text">Antrean Peminjaman</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="aset-kelola" onclick="switchMenu('aset-kelola',this)" title="Master Aset"><i class="bi bi-box2"></i><span class="nav-text">Master Aset</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-akses="ekspedisi" onclick="switchMenu('ekspedisi',this)" title="Ekspedisi"><i class="bi bi-box-seam"></i><span class="nav-text">Ekspedisi</span></a></li>
+
+                    </ul>
+                </div>
+                <div class="nav-group" data-grup="peserta">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-person-vcard nav-group-ico"></i><span class="nav-group-title">Peserta</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('kelompok',this)" title="Kelompok Peserta"><i class="bi bi-people-fill"></i><span class="nav-text">Kelompok Peserta</span></a></li>
+
+                    </ul>
+                </div>
+                <div class="nav-group" data-grup="manajemen">
+                    <button type="button" class="nav-group-head" aria-expanded="true"><i class="bi bi-hdd-stack nav-group-ico"></i><span class="nav-group-title">Manajemen</span><i class="bi bi-chevron-down nav-chevron"></i></button>
+                    <ul class="nav flex-column nav-group-items">
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('manajemen-db',this)" title="Database"><i class="bi bi-database-gear"></i><span class="nav-text">Manajemen Database</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('riwayat-pegawai',this)" title="Riwayat Pegawai"><i class="bi bi-clock-history"></i><span class="nav-text">Riwayat Pegawai</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('manajemen-user',this)" title="User"><i class="bi bi-person-gear"></i><span class="nav-text">Manajemen User</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('pengumuman',this)" title="Pengumuman"><i class="bi bi-megaphone"></i><span class="nav-text">Pengumuman</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-super="1" onclick="switchMenu('settings',this)" title="Pengaturan"><i class="bi bi-gear"></i><span class="nav-text">Pengaturan Sistem</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" data-super="1" onclick="switchMenu('log-sistem',this)" title="Log Sistem"><i class="bi bi-terminal"></i><span class="nav-text">Log Sistem</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('otomasi',this)" title="Otomasi"><i class="bi bi-robot"></i><span class="nav-text">Otomasi</span></a></li>
+                    <li class="nav-item"><a class="nav-link" href="javascript:void(0)" onclick="switchMenu('integritas',this)" title="Pemeriksa Data"><i class="bi bi-shield-check"></i><span class="nav-text">Pemeriksa Data</span></a></li>
+                                </ul>
+                    </ul>
+                </div>
+            </nav>
+            <div class="mt-auto p-2 pb-3">
+                <a href="javascript:void(0)" class="nav-link text-danger fw-bold" onclick="logoutCustom()" title="Keluar">
+                    <i class="bi bi-box-arrow-left"></i><span class="nav-text">Keluar Akun</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="main-wrapper">
+            <div class="main-content">
+                <div class="app-header-strip" id="app_header_teks" hidden></div>
+
+                <?!= include('ViewDashboard') ?>
+                <?!= include('ViewLayanan') ?>
+                <?!= include('ViewRapatInput') ?>
+                <?!= include('ViewRapatGenerate') ?>
+                <?!= include('ViewKalender') ?>
+                <?!= include('ViewLaporan') ?>
+                <?!= include('ViewNotulen') ?>
+                <?!= include('ViewStInput') ?>
+                <?!= include('ViewStGenerate') ?>
+                <?!= include('ViewStMonitoring') ?>
+                <?!= include('ViewStPanitiaInput') ?>
+                <?!= include('ViewStPanitiaList') ?>
+                <?!= include('ViewNomorSurat') ?>
+                <?!= include('ViewRuangStatus') ?>
+                <?!= include('ViewRuangJadwal') ?>
+                <?!= include('ViewRuangKalender') ?>
+                <?!= include('ViewRuangPesan') ?>
+                <?!= include('ViewRuangLaporan') ?>
+                <?!= include('ViewRuangKelola') ?>
+                <?!= include('ViewEkspedisi') ?>
+                <?!= include('ViewAset') ?>
+                <?!= include('ViewAsetAntrean') ?>
+                <?!= include('ViewAsetKelola') ?>
+                <?!= include('ViewKelompok') ?>
+                <?!= include('ViewDatabase') ?>
+                <?!= include('ViewUser') ?>
+                <?!= include('ViewLog') ?>
+                <?!= include('ViewOtomasi') ?>
+                <?!= include('ViewIntegritas') ?>
+                <?!= include('ViewLaporanSt') ?>
+                <?!= include('ViewRiwayat') ?>
+                <?!= include('ViewSettings') ?>
+            </div>
+            <footer class="app-footer">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span id="app_footer_teks">&copy; 2026 <strong>SIMRAPAT</strong> — Berbasis Google Apps Script</span>
+                    <span><i class="bi bi-clock me-1"></i><span id="clock" class="fw-bold text-dark"></span></span>
+                </div>
+            </footer>
+        </div>
+    </div>
+    <?!= include('Modals') ?>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <?!= include('JsCore') ?>
+    <?!= include('JsAuth') ?>
+    <?!= include('JsSidebar') ?>
+    <?!= include('JsFilterReset') ?>
+    <?!= include('JsDashboard') ?>
+    <?!= include('JsRapat') ?>
+    <?!= include('JsNotulen') ?>
+    <?!= include('JsSuratTugas') ?>
+    <?!= include('JsAdmin') ?>
+    <?!= include('JsLanding') ?>
+    <?!= include('JsDashboardLanjut') ?>
+    <?!= include('JsSistem') ?>
+    <?!= include('JsNomorSurat') ?>
+    <?!= include('JsRuang') ?>
+    <?!= include('JsRuangKelola') ?>
+    <?!= include('JsEkspedisi') ?>
+    <?!= include('JsAset') ?>
+    <?!= include('JsImporST') ?>
+    <?!= include('JsKelompok') ?>
+    <?!= include('JsHijri') ?>
+    <?!= include('JsLogin') ?>
+    <?!= include('JsLayanan') ?>
+</body>
+
+</html>

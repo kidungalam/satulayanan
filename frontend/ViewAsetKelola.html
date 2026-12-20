@@ -1,0 +1,86 @@
+                <!-- ══════════════ MASTER ASET ══════════════ -->
+                <div id="menu-aset-kelola" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-box2 text-primary me-2"></i>Master Aset</div>
+                            <div class="page-sub">Kelola model aset, unit berkode, aturan pinjam, dan isian tambahan formulir.</div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-sm btn-outline-primary" onclick="askMuat()"><i class="bi bi-arrow-clockwise me-1"></i>Segarkan</button>
+                            <button class="btn btn-sm btn-gradient" onclick="askModelBaru()"><i class="bi bi-plus-circle me-1"></i>Tambah model</button>
+                        </div>
+                    </div>
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <input type="text" id="ask_cari" class="form-control form-control-sm" placeholder="🔍 Cari model / kategori..." style="width:260px;" oninput="renderPage('ask')">
+                        <select id="ask_f_tipe" class="form-select form-select-sm" style="width:140px;" onchange="renderPage('ask')"><option value="">Semua tipe</option><option value="Barang">Barang</option><option value="Dokumen">Kelompok arsip</option></select>
+                    </div>
+                    <div class="custom-card p-0">
+                        <div class="table-wrap" style="max-height:60vh;overflow-y:auto;">
+                            <table class="simrapat-table" style="min-width:900px;">
+                                <thead><tr><th style="width:90px;text-align:center;">ID</th><th style="text-align:center;">Model</th><th style="width:110px;text-align:center;">Tipe</th><th style="width:120px;text-align:center;">Unit aktif</th><th style="width:230px;text-align:center;">Aturan</th><th style="width:80px;text-align:center;">Status</th><th style="width:140px;text-align:center;">Aksi</th></tr></thead>
+                                <tbody id="ask-tbody"><tr><td colspan="7" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                            </table>
+                        </div>
+                        <div class="pagination-bar px-3">
+                            <div class="d-flex align-items-center gap-2"><span class="page-info" id="ask_page_info"></span></div>
+                            <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="ask_per_page" onchange="changePerPage('ask')"><option value="10">10/hal</option><option value="20">20/hal</option><option value="50">50/hal</option></select><div class="page-btns" id="ask_page_btns"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal fade" id="modalAsetModel" tabindex="-1" data-bs-backdrop="static">
+                    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
+                        <div class="modal-header"><h5 class="modal-title fw-bold" style="font-size:1rem;"><i class="bi bi-box2 me-2"></i><span id="asm_judul">Model aset</span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+                        <div class="modal-body">
+                            <form id="formAsm" autocomplete="off" onsubmit="askSimpanModel(event)">
+                                <input type="hidden" id="asm_id">
+                                <div class="row g-3">
+                                    <div class="col-md-6"><label class="form-label">Nama model</label><input type="text" id="asm_nama" class="form-control" maxlength="120" required placeholder="Contoh: Kamera mirrorless A7"></div>
+                                    <div class="col-md-3"><label class="form-label">Kategori</label><input type="text" id="asm_kat" class="form-control" maxlength="60" placeholder="Kamera"></div>
+                                    <div class="col-md-3"><label class="form-label">Tipe</label><select id="asm_tipe" class="form-select"><option value="Barang">Barang (jumlah unit)</option><option value="Dokumen">Kelompok arsip (nomor arsip)</option></select></div>
+                                    <div class="col-12"><label class="form-label">Deskripsi</label><input type="text" id="asm_desk" class="form-control" maxlength="300"></div>
+                                    <div class="col-6 col-md-3"><label class="form-label">Maks hari pinjam</label><input type="number" id="asm_maks" class="form-control" min="1" max="365" value="3"></div>
+                                    <div class="col-6 col-md-3"><label class="form-label">Jaminan <small class="text-muted fw-normal">(opsional)</small></label><input type="text" id="asm_jamin" class="form-control" maxlength="60" placeholder="KTM / KTP"></div>
+                                    <div class="col-md-6 d-flex flex-column justify-content-end gap-1" style="font-size:.85rem;">
+                                        <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" id="asm_setuju" checked> Perlu persetujuan petugas</label>
+                                        <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" id="asm_aktif" checked> Aktif (bisa dipinjam)</label>
+                                    </div>
+                                    <div class="col-12"><label class="form-label">Boleh dipinjam oleh <small class="text-muted fw-normal">(kosong = semua)</small></label>
+                                        <div class="d-flex gap-3 flex-wrap" id="asm_pemohon" style="font-size:.85rem;"></div></div>
+                                    <div class="col-12">
+                                        <label class="form-label">Isian tambahan formulir <small class="text-muted fw-normal">(diisi pemohon saat mengajukan)</small></label>
+                                        <div id="asm_isian"></div>
+                                        <button type="button" class="btn btn-sm btn-outline-primary mt-1" onclick="askIsianTambah()"><i class="bi bi-plus me-1"></i>Tambah isian</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button><button type="submit" form="formAsm" id="asm_btn" class="btn btn-gradient btn-sm"><i class="bi bi-check2-circle me-1"></i>Simpan</button></div>
+                    </div></div>
+                </div>
+
+                <div class="modal fade" id="modalAsetUnit" tabindex="-1" data-bs-backdrop="static">
+                    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"><div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
+                        <div class="modal-header"><h5 class="modal-title fw-bold" style="font-size:1rem;"><i class="bi bi-upc-scan me-2"></i><span id="asu_judul">Unit</span></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+                        <div class="modal-body">
+                            <form id="formAsu" autocomplete="off" onsubmit="askSimpanUnit(event)" class="mb-3">
+                                <input type="hidden" id="asu_model"><input type="hidden" id="asu_baru" value="1">
+                                <div class="row g-2">
+                                    <div class="col-md-3"><label class="form-label" id="asu_l_kode">Kode <small class="text-muted fw-normal">(kosong = otomatis)</small></label><input type="text" id="asu_kode" class="form-control form-control-sm" maxlength="60"></div>
+                                    <div class="col-md-5"><label class="form-label" id="asu_l_nama">Nama / judul</label><input type="text" id="asu_nama" class="form-control form-control-sm" maxlength="200"></div>
+                                    <div class="col-md-4 asu-barang"><label class="form-label">Nomor serial</label><input type="text" id="asu_serial" class="form-control form-control-sm" maxlength="80"></div>
+                                    <div class="col-md-4"><label class="form-label">Lokasi simpan</label><input type="text" id="asu_lokasi" class="form-control form-control-sm" maxlength="120"></div>
+                                    <div class="col-6 col-md-2"><label class="form-label">Kondisi</label><input type="text" id="asu_kondisi" class="form-control form-control-sm" maxlength="60" value="Baik"></div>
+                                    <div class="col-6 col-md-2"><label class="form-label">Tahun</label><input type="text" id="asu_tahun" class="form-control form-control-sm" maxlength="10"></div>
+                                    <div class="col-6 col-md-2 asu-dok"><label class="form-label">Akses</label><select id="asu_akses" class="form-select form-select-sm"><option>Biasa</option><option>Terbatas</option></select></div>
+                                    <div class="col-6 col-md-2"><label class="form-label">Status</label><select id="asu_status" class="form-select form-select-sm"><option>Aktif</option><option>Rusak</option><option>Hilang</option><option>Nonaktif</option></select></div>
+                                    <div class="col-6 col-md-2 asu-barang" id="asu_box_jml"><label class="form-label">Jumlah unit</label><input type="number" id="asu_jumlah" class="form-control form-control-sm" min="1" max="50" value="1"></div>
+                                    <div class="col-md-4"><label class="form-label">Catatan</label><input type="text" id="asu_catatan" class="form-control form-control-sm" maxlength="300"></div>
+                                    <div class="col-12 d-flex gap-2"><button type="submit" class="btn btn-gradient btn-sm" id="asu_btn"><i class="bi bi-plus-circle me-1"></i>Tambah unit</button><button type="button" class="btn btn-outline-secondary btn-sm" onclick="askUnitReset()">Kosongkan</button></div>
+                                </div>
+                            </form>
+                            <div class="table-wrap"><table class="simrapat-table" style="min-width:820px;"><thead><tr><th style="width:150px;text-align:center;">Kode</th><th style="text-align:center;">Nama / judul</th><th style="width:130px;text-align:center;">Lokasi</th><th style="width:90px;text-align:center;">Kondisi</th><th style="width:90px;text-align:center;">Status</th><th style="width:100px;text-align:center;">Aksi</th></tr></thead><tbody id="asu-tbody"></tbody></table></div>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-outline-primary btn-sm me-auto" onclick="askLabel()" title="Cetak label QR semua unit aktif model ini"><i class="bi bi-qr-code me-1"></i>Cetak label QR</button><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button></div>
+                    </div></div>
+                </div>

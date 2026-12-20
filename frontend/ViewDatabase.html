@@ -1,0 +1,135 @@
+                <div id="menu-manajemen-db" class="app-section">
+                    <div class="page-title mb-1"><i class="bi bi-database-gear text-secondary me-2"></i>Manajemen Database</div>
+                    <div class="page-sub mb-3">Kelola data pegawai dan pejabat instansi.</div>
+                    <div class="sub-tabs">
+                        <button class="sub-tab-btn active" onclick="switchSubTab('pegawai',this)"><i class="bi bi-people me-1"></i>Data Pegawai</button>
+                        <button class="sub-tab-btn" onclick="switchSubTab('pejabat',this)"><i class="bi bi-person-badge me-1"></i>Data Pejabat</button>
+                    </div>
+
+                    <div id="subtab-pegawai" class="sub-tab-content active">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <div class="custom-card p-4">
+                                    <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-person-plus text-success me-1"></i>Form Input Pegawai</h6>
+                                    <form id="formPegawai" onsubmit="handleSimpanPegawai(event)">
+                                        <div class="mb-2"><label class="form-label">Nama Lengkap <span class="text-danger">*</span></label><input type="text" class="form-control" id="pgw_nama" placeholder="Nama lengkap pegawai" required></div>
+                                        <div class="mb-2"><label class="form-label">Email <span class="text-danger">*</span></label><input type="email" class="form-control" id="pgw_email" placeholder="email@instansi.ac.id" required></div>
+                                        <div class="mb-2"><label class="form-label">NIK / NIP</label><input type="text" class="form-control" id="pgw_nik" placeholder="Nomor Induk Pegawai"></div>
+                                        <div class="mb-2">
+                                            <label class="form-label">Keterangan <span class="text-danger">*</span></label>
+                                            <select class="form-select" id="pgw_keterangan" required onchange="toggleKetLain()">
+                                                <option value="" disabled selected>Pilih...</option>
+                                                <option value="Dosen">Dosen</option>
+                                                <option value="Mahasiswa">Mahasiswa</option>
+                                                <option value="Tenaga Kependidikan">Tenaga Kependidikan</option>
+                                                <option value="lain">Isi Sendiri...</option>
+                                            </select>
+                                            <input type="text" class="form-control mt-1" id="pgw_ket_lain" placeholder="Isi keterangan lain..." style="display:none;">
+                                        </div>
+                                        <div class="mb-3"><label class="form-label">Nomor Telepon</label><input type="text" class="form-control" id="pgw_telpon" placeholder="08xxxxxxxxxx"></div>
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" class="btn btn-gradient flex-grow-1 btn-sm"><i class="bi bi-save me-1"></i>Simpan</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('formPegawai').reset();document.getElementById('pgw_ket_lain').style.display='none';"><i class="bi bi-x-lg"></i></button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="col-md-8">
+                                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                    <h6 class="fw-bold mb-0" style="font-size:.9rem;"><i class="bi bi-table text-primary me-1"></i>Daftar Pegawai</h6>
+                                    <div class="d-flex gap-2"><input type="text" id="pgw_search" class="form-control form-control-sm" placeholder="🔍 Cari pegawai..." style="width:175px;" oninput="renderPage('pgw')"><button class="btn btn-sm btn-outline-primary" onclick="loadTabelPegawai()"><i class="bi bi-arrow-clockwise"></i></button></div>
+                                </div>
+                                <div class="custom-card p-0">
+                                    <div class="table-wrap">
+                                        <table class="simrapat-table" style="min-width:620px;">
+                                            <thead>
+                                                <tr>
+                                                    <th style="width:140px;text-align:center;">Nama</th>
+                                                    <th style="width:160px;text-align:center;">Email</th>
+                                                    <th style="width:90px;text-align:center;">NIK/NIP</th>
+                                                    <th style="width:110px;text-align:center;">Keterangan</th>
+                                                    <th style="width:100px;text-align:center;">Telepon</th>
+                                                    <th style="width:110px;text-align:center;">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="tabel-pegawai">
+                                                <tr>
+                                                    <td colspan="6" class="text-center text-muted py-4">Memuat data...</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="pagination-bar px-3">
+                                        <div class="d-flex align-items-center gap-2"><span class="page-info" id="pgw_page_info"></span></div>
+                                        <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="pgw_per_page" onchange="changePerPage('pgw')">
+                                                <option value="10">10/hal</option>
+                                                <option value="20">20/hal</option>
+                                                <option value="50">50/hal</option>
+                                                <option value="100">100/hal</option>
+                                            </select>
+                                            <div class="page-btns" id="pgw_page_btns"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="subtab-pejabat" class="sub-tab-content">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <div class="custom-card p-4">
+                                    <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-person-badge text-primary me-1"></i>Form Input Pejabat</h6>
+                                    <form id="formPejabat" onsubmit="handleSimpanPejabat(event)">
+                                        <div class="mb-2"><label class="form-label">Jabatan <span class="text-danger">*</span></label><input type="text" class="form-control" id="pjb_jabatan" placeholder="Rektor / Dekan / Kaprodi..." required></div>
+                                        <div class="mb-2"><label class="form-label">Nama Pejabat <span class="text-danger">*</span></label><input type="text" class="form-control" id="pjb_nama" placeholder="Nama lengkap beserta gelar" required></div>
+                                        <div class="mb-2"><label class="form-label">Email</label><input type="email" class="form-control" id="pjb_email" placeholder="email@instansi.ac.id"></div>
+                                        <div class="mb-3"><label class="form-label">NIK/NIDN</label><input type="text" class="form-control" id="pjb_nik" placeholder="NIDN/NIDK/NUPTK"></div>
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" class="btn btn-gradient flex-grow-1 btn-sm"><i class="bi bi-save me-1"></i>Simpan</button>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('formPejabat').reset();"><i class="bi bi-x-lg"></i></button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="col-md-8">
+                                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                    <h6 class="fw-bold mb-0" style="font-size:.9rem;"><i class="bi bi-table text-primary me-1"></i>Daftar Pejabat</h6>
+                                    <div class="d-flex gap-2"><input type="text" id="pjb_search" class="form-control form-control-sm" placeholder="🔍 Cari pejabat..." style="width:175px;" oninput="renderPage('pjb')"><button class="btn btn-sm btn-outline-primary" onclick="loadTabelPejabat()"><i class="bi bi-arrow-clockwise"></i></button></div>
+                                </div>
+                                <div class="custom-card p-0">
+                                    <div class="table-wrap">
+                                        <table class="simrapat-table" style="min-width:580px;">
+                                            <thead>
+                                                <tr>
+                                                    <th style="width:130px;">Jabatan</th>
+                                                    <th style="width:150px;">Nama Pejabat</th>
+                                                    <th style="width:160px;">Email</th>
+                                                    <th style="width:100px;">NIK/NIDN/NUPTK</th>
+                                                    <th style="width:110px;text-align:center;">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="tabel-pejabat">
+                                                <tr>
+                                                    <td colspan="5" class="text-center text-muted py-4">Memuat data...</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="pagination-bar px-3">
+                                        <div class="d-flex align-items-center gap-2"><span class="page-info" id="pjb_page_info"></span></div>
+                                        <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="pjb_per_page" onchange="changePerPage('pjb')">
+                                                <option value="10">10/hal</option>
+                                                <option value="20">20/hal</option>
+                                                <option value="50">50/hal</option>
+                                                <option value="100">100/hal</option>
+                                            </select>
+                                            <div class="page-btns" id="pjb_page_btns"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+

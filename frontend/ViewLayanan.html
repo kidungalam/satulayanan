@@ -1,0 +1,220 @@
+                <!-- ═══════════ LAYANAN SURAT ═══════════ -->
+
+                <!-- Beranda layanan (landing pemohon) -->
+                <div id="menu-layanan-beranda" class="app-section">
+                    <div class="pgn-box"></div>
+                    <div class="ly-hero">
+                        <div>
+                            <div class="ly-hero-hi">Selamat datang,</div>
+                            <div class="ly-hero-nama" id="ly_hero_nama">-</div>
+                            <div class="ly-hero-sub">Ajukan surat dengan melengkapi syarat, lalu pantau progresnya dari satu tempat.</div>
+                            <button type="button" class="btn btn-sm mt-2 ly-hero-btn" onclick="lyBukaProfil()"><i class="bi bi-person-vcard me-1"></i>Profil saya</button>
+                        </div>
+                        <div class="ly-hero-stat" id="ly_stat"></div>
+                    </div>
+
+                    <div id="ly_inbox_banner" class="alert alert-warning py-2 small d-none mt-3 mb-0 d-flex align-items-center gap-2 flex-wrap" role="status"><i class="bi bi-inbox-fill"></i><span class="flex-grow-1"><b id="ly_inbox_n">0</b> ajuan baru masuk dan belum dibuka.</span><button type="button" class="btn btn-sm btn-warning" onclick="lyKeKotakMasuk()">Buka kotak masuk</button></div>
+
+                    <div id="ly_profil_banner" class="alert alert-info py-2 small d-none mt-3 mb-0 d-flex align-items-center gap-2 flex-wrap"><i class="bi bi-lightbulb"></i><span class="flex-grow-1">Lengkapi profil Anda (NIM/NIP, unit, jenis pemohon) agar isian formulir terisi otomatis.</span><button type="button" class="btn btn-sm btn-primary py-0" onclick="lyBukaProfil()">Lengkapi sekarang</button></div>
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 mb-2">
+                        <div class="ly-sec-title"><i class="bi bi-grid-1x2 me-2"></i>Pilih layanan</div>
+                        <div class="ly-search"><i class="bi bi-search"></i><input type="search" id="ly_cari" class="form-control form-control-sm" placeholder="Cari layanan…" oninput="lyRenderKatalog()" aria-label="Cari layanan"></div>
+                    </div>
+                    <div id="ly_katalog" class="ly-grid"><div class="text-muted small p-3">Memuat layanan…</div></div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+                        <div class="ly-sec-title"><i class="bi bi-clock-history me-2"></i>Tiket terbaru</div>
+                        <a href="javascript:void(0)" class="small" onclick="lyKeTiket()" id="ly_lihat_semua">Lihat semua <i class="bi bi-arrow-right"></i></a>
+                    </div>
+                    <div class="custom-card p-0 overflow-hidden"><div id="ly_tiket_ringkas"></div></div>
+                </div>
+
+                <!-- Formulir pengajuan: kiri = isian, kanan = progres & cek kelengkapan -->
+                <div id="menu-layanan-ajukan" class="app-section">
+                    <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="lyKembaliAjukan()"><i class="bi bi-arrow-left"></i> Kembali</button>
+                        <div>
+                            <div class="page-title mb-0" id="ly_aj_judul">Pengajuan</div>
+                            <div class="page-sub mb-0" id="ly_aj_sub"></div>
+                        </div>
+                        <span class="ms-auto" id="ly_aj_status"></span>
+                    </div>
+                    <div class="row g-3 align-items-start">
+                        <div class="col-lg-7">
+                            <div class="custom-card p-4">
+                                <div class="ly-panel-title"><i class="bi bi-pencil-square me-2"></i>Formulir isian</div>
+                                <div id="ly_aj_perbaikan" class="alert alert-warning py-2 small d-none"></div>
+                                <div class="row g-2 mb-1" id="ly_aj_pemohon">
+                                    <div class="col-md-6"><label class="form-label">Nama pemohon</label><input type="text" class="form-control" id="ly_p_nama" readonly></div>
+                                    <div class="col-md-6"><label class="form-label">Email</label><input type="text" class="form-control" id="ly_p_email" readonly></div>
+                                    <div class="col-md-6 d-none" id="ly_wrap_atasnama"><label class="form-label">Ajukan atas nama (Admin)</label>
+                                        <input type="hidden" id="ly_p_atasnama" value="">
+                                        <div id="ly_an_pilih" class="d-none align-items-center gap-2 border rounded px-2 py-1" style="background:#eef2ff;"><i class="bi bi-person-check text-primary"></i><span class="flex-grow-1 small" id="ly_an_nama"></span><button type="button" class="btn btn-sm py-0 text-danger" onclick="lyAnReset()" title="Kembali ke diri sendiri" aria-label="Kembali ke diri sendiri"><i class="bi bi-x-lg"></i></button></div>
+                                        <div id="ly_an_cari" class="position-relative"><input type="text" class="form-control" id="ly_an_q" placeholder="Cari nama atau NIM/NIP (min. 3 huruf); kosong = diri sendiri" autocomplete="off" oninput="lyAnCari()"><div id="ly_an_res" class="d-none position-absolute w-100 bg-white border rounded shadow-sm" style="z-index:30;max-height:280px;overflow:auto;"></div></div>
+                                        <div class="form-text">Sumber: akun, Sheet Pegawai, dan Sumber Data aktif. Pemohon harus sudah punya akun.</div></div>
+                                    <div class="col-md-6"><label class="form-label">Jenis pemohon <span class="text-danger">*</span></label>
+                                        <select class="form-select" id="ly_p_jenis" onchange="lyHitung()"></select></div>
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" id="ly_btn_salin" onclick="lySalinDialog()"><i class="bi bi-files me-1"></i>Salin dari tiket sebelumnya</button>
+                                    <div class="form-check ms-auto mb-0" id="ly_wrap_simpanprofil"><input class="form-check-input" type="checkbox" id="ly_simpan_profil"><label class="form-check-label small" for="ly_simpan_profil">Simpan NIM/NIP &amp; unit ke profil saya</label></div>
+                                </div>
+                                <hr class="my-3">
+                                <div id="ly_form"></div>
+                                <div id="ly_legal"></div>
+                                <div class="ly-pern d-none" id="lyw_pernyataan"><div class="form-check"><input class="form-check-input" type="checkbox" id="ly_pern_cb" onchange="lyHitung()"><label class="form-check-label" for="ly_pern_cb" id="ly_pern_txt"></label></div></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="ly-sticky">
+                                <div class="custom-card p-4">
+                                    <div class="ly-panel-title"><i class="bi bi-clipboard2-check me-2"></i>Kelengkapan syarat</div>
+                                    <div class="ly-prog">
+                                        <div class="ly-prog-ring" id="ly_ring"><span id="ly_ring_txt">0/0</span></div>
+                                        <div class="flex-grow-1">
+                                            <div class="fw-bold" id="ly_prog_judul">Belum lengkap</div>
+                                            <div class="small text-muted" id="ly_prog_ket"></div>
+                                            <div class="progress mt-2" style="height:6px;"><div class="progress-bar" id="ly_prog_bar" style="width:0%"></div></div>
+                                        </div>
+                                    </div>
+                                    <ul class="ly-check" id="ly_checklist"></ul>
+                                </div>
+                                <div class="custom-card p-4 mt-3">
+                                    <div class="ly-panel-title"><i class="bi bi-signpost-split me-2"></i>Alur layanan</div>
+                                    <ol class="ly-steps" id="ly_alur"></ol>
+                                    <div class="small text-muted mt-2" id="ly_sla"></div>
+                                    <div class="d-none mt-3 p-2 rounded" id="ly_bypass_box" style="background:#fff7ed;border:1px solid #fed7aa;">
+                                        <div class="form-check"><input class="form-check-input" type="checkbox" id="ly_bypass" onchange="document.getElementById('ly_bypass_alasan').classList.toggle('d-none',!this.checked)"><label class="form-check-label small fw-semibold" for="ly_bypass">Lewati verifikasi (khusus Admin)</label></div>
+                                        <input type="text" class="form-control form-control-sm mt-1 d-none" id="ly_bypass_alasan" placeholder="Alasan wajib diisi" maxlength="200">
+                                    </div>
+                                    <div class="d-grid gap-2 mt-3">
+                                        <button type="button" class="btn btn-gradient" id="ly_btn_kirim" onclick="lySimpan(true)"><i class="bi bi-send me-1"></i>Kirim pengajuan</button>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" id="ly_btn_draf" onclick="lySimpan(false)"><i class="bi bi-save me-1"></i>Simpan sebagai draf</button>
+                                    </div>
+                                    <div class="small text-muted mt-2" id="ly_btn_info"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tiket saya: kiri = daftar, kanan = rincian & progres -->
+                <div id="menu-layanan-tiket" class="app-section">
+                    <div class="page-title mb-1"><i class="bi bi-ticket-perforated me-2" style="color:#0d9488;"></i>Tiket Saya</div>
+                    <div class="page-sub mb-3">Pantau progres pengajuan surat Anda.</div>
+                    <div class="row g-3 align-items-start">
+                        <div class="col-lg-5">
+                            <div class="custom-card p-3">
+                                <div class="ly-chips" id="ly_t_filter"></div>
+                                <div id="ly_t_list" class="ly-list"></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-7"><div class="custom-card p-4 ly-detail" id="ly_t_detail"><div class="ly-kosong"><i class="bi bi-ticket-detailed"></i><div>Pilih tiket untuk melihat rincian.</div></div></div></div>
+                    </div>
+                </div>
+
+                <!-- Antrean petugas -->
+                <div id="menu-layanan-antrean" class="app-section">
+                    <div class="page-title mb-1"><i class="bi bi-inboxes me-2" style="color:#0d9488;"></i>Antrean Layanan</div>
+                    <div class="page-sub mb-3">Verifikasi, setujui, dan terbitkan surat yang diajukan. <a href="#" class="ms-2" onclick="lyUbahAdmin();return false;"><i class="bi bi-person-gear me-1"></i>Pengajuan perubahan data <span class="badge bg-danger rounded-pill d-none" id="ly_ubah_n">0</span></a></div>
+                    <div class="row g-3 align-items-start">
+                        <div class="col-lg-5">
+                            <div class="custom-card p-3">
+                                <div class="ly-chips" id="ly_a_tab"></div>
+                                <input type="search" class="form-control form-control-sm my-2" id="ly_a_cari" placeholder="Cari nomor, nama, atau layanan…" oninput="lyRenderAntrean()">
+                                <div id="ly_a_list" class="ly-list"></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-7"><div class="custom-card p-4 ly-detail" id="ly_a_detail"><div class="ly-kosong"><i class="bi bi-inbox"></i><div>Pilih tiket untuk diproses.</div></div></div></div>
+                    </div>
+                </div>
+
+                <!-- Antrean legalisasi (terpisah dari antrean surat) -->
+                <div id="menu-layanan-legal-antrean" class="app-section">
+                    <div class="page-title mb-1"><i class="bi bi-patch-check me-2" style="color:#0d9488;"></i>Antrean Legalisasi</div>
+                    <div class="page-sub mb-3">Tetapkan ongkir, verifikasi pembayaran &amp; data, ACC, lalu perbarui status pengambilan / pengiriman. Gunakan <b>Lihat ajuan</b> untuk memeriksa dan mencetak lembar ajuan (A5).</div>
+                    <div class="row g-3 align-items-start">
+                        <div class="col-lg-5">
+                            <div class="custom-card p-3">
+                                <div class="ly-chips" id="ly_aL_tab"></div>
+                                <input type="search" class="form-control form-control-sm my-2" id="ly_aL_cari" placeholder="Cari nomor, nama, atau layanan…" oninput="lyRenderAntrean(false,true)">
+                                <div id="ly_aL_list" class="ly-list"></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-7"><div class="custom-card p-4 ly-detail" id="ly_aL_detail"><div class="ly-kosong"><i class="bi bi-inbox"></i><div>Pilih ajuan untuk diproses.</div></div></div></div>
+                    </div>
+                </div>
+
+                <!-- Kelola legalisasi (terpisah dari kelola layanan surat) -->
+                <div id="menu-layanan-legal-kelola" class="app-section">
+                    <div class="page-title mb-1"><i class="bi bi-gear-wide-connected me-2" style="color:#0d9488;"></i>Kelola Legalisasi</div>
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3"><div class="page-sub mb-0">Atur jenis dokumen &amp; harga, rekening, kode unik, pengambilan/pengiriman, form isian, dan kalimat pernyataan layanan legalisasi.</div><button type="button" class="btn btn-outline-secondary btn-sm" onclick="lyBukaEmailCfg()"><i class="bi bi-envelope-gear me-1"></i>Pengaturan email</button></div>
+                    <div class="row g-3 align-items-start">
+                        <div class="col-lg-4">
+                            <div class="custom-card p-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="fw-bold small">Layanan legalisasi</div>
+                                    <button type="button" class="btn btn-gradient btn-sm" onclick="lyKelolaBaru('legalisasi')"><i class="bi bi-plus-lg"></i> Legalisasi</button>
+                                </div>
+                                <div id="ly_lk_list" class="ly-list"></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8"><div class="custom-card p-4" id="ly_lk_editor"><div class="ly-kosong"><i class="bi bi-sliders"></i><div>Pilih layanan legalisasi untuk diubah, atau tambahkan yang baru.</div></div></div></div>
+                    </div>
+                </div>
+
+                <!-- Kelola katalog -->
+                <div id="menu-layanan-kelola" class="app-section">
+                    <div class="page-title mb-1"><i class="bi bi-sliders me-2" style="color:#0d9488;"></i>Kelola Layanan</div>
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3"><div class="page-sub mb-0">Atur jenis layanan, syarat (isian/unggahan), alur verifikasi, template Google Docs, dan tanda tangan.</div><button type="button" class="btn btn-outline-secondary btn-sm" onclick="lyBukaEmailCfg()"><i class="bi bi-envelope-gear me-1"></i>Pengaturan email</button></div>
+                    <div class="row g-3 align-items-start">
+                        <div class="col-lg-4">
+                            <div class="custom-card p-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="fw-bold small">Daftar layanan</div>
+                                    <div class="d-flex gap-1"><button type="button" class="btn btn-outline-secondary btn-sm" onclick="lySumberKelola()" title="Sumber data daftar peserta"><i class="bi bi-database"></i> Sumber data</button><button type="button" class="btn btn-gradient btn-sm" onclick="lyKelolaBaru()"><i class="bi bi-plus-lg"></i> Layanan</button></div>
+                                </div>
+                                <div id="ly_k_list" class="ly-list"></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8"><div class="custom-card p-4" id="ly_k_editor"><div class="ly-kosong"><i class="bi bi-sliders"></i><div>Pilih layanan untuk diubah, atau tambahkan layanan baru.</div></div></div></div>
+                    </div>
+                </div>
+
+                <!-- Laporan & statistik layanan -->
+                <div id="menu-layanan-laporan" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                        <div>
+                            <div class="page-title mb-1"><i class="bi bi-bar-chart-line me-2" style="color:#0d9488;"></i>Laporan Layanan</div>
+                            <div class="page-sub mb-0">Statistik pengajuan, waktu proses, dan kepatuhan SLA.</div>
+                        </div>
+                        <div class="d-flex gap-2 ly-noprint">
+                            <button type="button" class="btn btn-outline-success btn-sm" onclick="lyEkspor()"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Ekspor Excel (CSV)</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="lyCetak()"><i class="bi bi-printer me-1"></i>Cetak / PDF</button>
+                        </div>
+                    </div>
+                    <div class="custom-card p-3 mb-3 ly-noprint">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-6 col-md-2"><label class="form-label small mb-1">Dari tanggal</label><input type="date" class="form-control form-control-sm" id="ly_l_dari"></div>
+                            <div class="col-6 col-md-2"><label class="form-label small mb-1">Sampai</label><input type="date" class="form-control form-control-sm" id="ly_l_sampai"></div>
+                            <div class="col-6 col-md-3"><label class="form-label small mb-1">Layanan</label><select class="form-select form-select-sm" id="ly_l_layanan"><option value="">Semua layanan</option></select></div>
+                            <div class="col-6 col-md-3"><label class="form-label small mb-1">Status</label><select class="form-select form-select-sm" id="ly_l_status"><option value="">Semua status</option></select></div>
+                            <div class="col-12 col-md-2 d-grid"><button type="button" class="btn btn-gradient btn-sm" onclick="lyMuatLaporan()"><i class="bi bi-funnel me-1"></i>Terapkan</button></div>
+                        </div>
+                    </div>
+                    <div class="ly-print-judul" id="ly_l_judul"></div>
+                    <div class="ly-kpi" id="ly_l_kpi"></div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-lg-6"><div class="custom-card p-4 h-100"><div class="ly-panel-title">Tiket per status</div><div id="ly_l_status_bars"></div></div></div>
+                        <div class="col-lg-6"><div class="custom-card p-4 h-100"><div class="ly-panel-title">Tiket per bulan</div><div id="ly_l_bulan"></div></div></div>
+                        <div class="col-lg-7"><div class="custom-card p-4 h-100"><div class="ly-panel-title">Per layanan</div><div class="table-responsive"><table class="table table-sm align-middle mb-0" style="font-size:.8rem;"><thead><tr><th>Layanan</th><th class="text-end">Total</th><th class="text-end">Selesai</th><th class="text-end">Diproses</th><th class="text-end">Rata-rata (hari)</th><th class="text-end">SLA</th></tr></thead><tbody id="ly_l_layanan_tb"></tbody></table></div></div></div>
+                        <div class="col-lg-5"><div class="custom-card p-4 h-100"><div class="ly-panel-title">Per jenis pemohon</div><div id="ly_l_jenis"></div></div></div>
+                    </div>
+                    <div class="custom-card p-4 mt-3">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><div class="ly-panel-title mb-0">Rincian tiket <span class="text-muted fw-normal" id="ly_l_n"></span></div>
+                            <input type="search" class="form-control form-control-sm ly-noprint" style="max-width:260px;" id="ly_l_cari" placeholder="Cari nomor, nama, nomor surat…" oninput="lyRenderLaporanTabel()"></div>
+                        <div class="table-responsive"><table class="table table-sm align-middle mb-0" style="font-size:.78rem;"><thead><tr><th>Tiket</th><th>Layanan</th><th>Pemohon</th><th>Jenis</th><th>Status</th><th>Dibuat</th><th>Selesai</th><th>No. surat</th><th class="text-end">Hari</th></tr></thead><tbody id="ly_l_tb"></tbody></table></div>
+                        <div class="small text-muted mt-2 d-none" id="ly_l_potong"></div>
+                    </div>
+                </div>

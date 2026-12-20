@@ -1,0 +1,90 @@
+<script>
+    // ══════════════════════════════════════════════
+    // TANGGAL HIJRIYAH (Umm al-Qura) — otomatis dari tanggal Masehi, bisa diedit manual
+    // ══════════════════════════════════════════════
+    var HJ_BULAN = ['Muharam', 'Safar', 'Rabiulawal', 'Rabiulakhir', 'Jumadilawal', 'Jumadilakhir', 'Rajab', 'Syakban', 'Ramadan', 'Syawal', 'Zulkaidah', 'Zulhijah'];
+
+    function hjHitung(y, m, d) {
+        try {
+            var f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' });
+            var o = {};
+            f.formatToParts(new Date(Date.UTC(y, m - 1, d, 12))).forEach(function (p) { o[p.type] = parseInt(p.value, 10); });
+            if (o.year >= 1300 && o.year <= 1700 && o.month >= 1 && o.month <= 12 && o.day >= 1 && o.day <= 30) return { y: o.year, m: o.month, d: o.day };
+        } catch (e) {}
+        var a = Math.floor((m - 14) / 12);
+        var jd = Math.floor((1461 * (y + 4800 + a)) / 4) + Math.floor((367 * (m - 2 - 12 * a)) / 12) - Math.floor((3 * Math.floor((y + 4900 + a) / 100)) / 4) + d - 32075;
+        var l = jd - 1948440 + 10632, n = Math.floor((l - 1) / 10631);
+        l = l - 10631 * n + 354;
+        var j = Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) + Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
+        l = l - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) - Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
+        var hm = Math.floor((24 * l) / 709);
+        return { y: 30 * n + j - 30, m: hm, d: l - Math.floor((709 * hm) / 24) };
+    }
+    // v: 'yyyy-MM-dd' atau 'yyyy-MM-ddTHH:mm'
+    function hijriTeks(v) {
+        var mm = String(v || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (!mm) return '';
+        var y = +mm[1], m = +mm[2], d = +mm[3];
+        if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return '';
+        var h = hjHitung(y, m, d);
+        return h.d + ' ' + HJ_BULAN[h.m - 1] + ' ' + h.y + ' H';
+    }
+
+    // ---------- kolom Hijriyah di bawah input tanggal ----------
+    function hijriEl(dateId) { return document.getElementById(dateId + '_hijri'); }
+    function hijriSegarkan(dateId) {
+        var h = hijriEl(dateId), d = document.getElementById(dateId);
+        if (!h || !d) return;
+        h.value = hijriTeks(d.value);
+        h.dataset.manual = '';
+        h.classList.remove('hijri-manual');
+    }
+    function hijriIsi(dateId, tersimpan) {             // dipakai saat memuat data untuk diedit
+        var h = hijriEl(dateId), d = document.getElementById(dateId);
+        if (!h || !d) return;
+        var auto = hijriTeks(d.value);
+        tersimpan = String(tersimpan || '').trim();
+        if (tersimpan && tersimpan !== auto && d.value) {
+            h.value = tersimpan; h.dataset.manual = '1'; h.classList.add('hijri-manual');
+        } else {
+            h.value = auto; h.dataset.manual = ''; h.classList.remove('hijri-manual');
+        }
+    }
+    function hijriNilai(dateId) {
+        var h = hijriEl(dateId), d = document.getElementById(dateId);
+        if (!h || !d || !d.value) return '';
+        return String(h.value || '').trim() || hijriTeks(d.value);
+    }
+    // petaKunci: { kunciServer: idInputTanggal }  ->  { kunciServer: teksHijriyah }
+    function hijriKumpul(petaKunci) {
+        var o = {};
+        Object.keys(petaKunci).forEach(function (k) { o[k] = hijriNilai(petaKunci[k]); });
+        return o;
+    }
+    function hijriPasang(dateId) {
+        var d = document.getElementById(dateId);
+        if (!d || hijriEl(dateId)) return;
+        var wrap = document.createElement('div');
+        wrap.className = 'hijri-wrap';
+        wrap.innerHTML = '<span class="hijri-ic bi bi-moon-stars" aria-hidden="true"></span>'
+            + '<input type="text" class="form-control form-control-sm hijri-input" id="' + dateId + '_hijri" maxlength="60" placeholder="Tanggal Hijriyah (otomatis)" aria-label="Tanggal Hijriyah" autocomplete="off">'
+            + '<button type="button" class="hijri-reset bi bi-arrow-counterclockwise" title="Hitung ulang dari tanggal Masehi" aria-label="Hitung ulang Hijriyah"></button>';
+        var ref = d.closest('.input-group') || d;
+        ref.parentNode.insertBefore(wrap, ref.nextSibling);
+        var h = wrap.querySelector('input');
+        h.addEventListener('input', function () { h.dataset.manual = '1'; h.classList.add('hijri-manual'); });
+        wrap.querySelector('button').addEventListener('click', function () { hijriSegarkan(dateId); });
+        // setiap perubahan nilai tanggal (diketik, dipilih, atau diisi lewat kode) menghitung ulang Hijriyah
+        var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        Object.defineProperty(d, 'value', {
+            configurable: true,
+            get: function () { return desc.get.call(this); },
+            set: function (v) { desc.set.call(this, v); hijriSegarkan(dateId); }
+        });
+        d.addEventListener('input', function () { hijriSegarkan(dateId); });
+        d.addEventListener('change', function () { hijriSegarkan(dateId); });
+        hijriSegarkan(dateId);
+    }
+    var HIJRI_INPUT_TANGGAL = ['tanggal_surat', 'tanggal', 'st_tgl_surat', 'st_tgl_mulai', 'st_tgl_selesai', 'stp_tgl_surat', 'stp_tgl_mulai', 'stp_tgl_selesai', 'ns_tanggal', 'ns_keg_tgl', 'rp_tgl'];
+    HIJRI_INPUT_TANGGAL.forEach(hijriPasang);
+</script>

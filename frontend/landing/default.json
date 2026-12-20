@@ -1,0 +1,39 @@
+{
+  "aktif": true,
+  "tema": "auto",
+  "instansi": "Fakultas Contoh — Universitas Contoh",
+  "heroBadge": "Sistem terpadu • hemat waktu",
+  "heroJudul": "Rapat, surat, dan layanan kampus, rapi dalam satu tempat",
+  "heroSub": "Jadwalkan rapat, terbitkan surat tugas, ambil nomor surat, dan ajukan layanan. Berkas jadi otomatis, pengingat terkirim sendiri.",
+  "ctaMasuk": "Masuk",
+  "ctaDaftar": "Buat Akun",
+  "fiturJudul": "Semua kebutuhan administrasi, satu pintu",
+  "fiturSub": "Dirancang untuk pekerjaan harian yang berulang, supaya Anda fokus pada isi, bukan pada format.",
+  "fitur": [
+    { "ikon": "rapat", "judul": "Rapat & Notulen", "teks": "Buat agenda, undang peserta, catat daftar hadir lewat QR, dan hasilkan notulen siap cetak." },
+    { "ikon": "surat", "judul": "Surat Tugas", "teks": "Terbitkan surat tugas perorangan, kelompok, maupun panitia dengan templat yang konsisten." },
+    { "ikon": "nomor", "judul": "Nomor Surat", "teks": "Penomoran otomatis, berurutan, dan tidak ganda, lengkap dengan riwayatnya." },
+    { "ikon": "layanan", "judul": "Layanan Surat", "teks": "Ajukan surat keterangan secara daring, pantau statusnya, lalu unduh hasilnya." },
+    { "ikon": "ruang", "judul": "Ruang & Aset", "teks": "Pesan ruangan, lihat jadwal, dan kelola peminjaman aset tanpa bentrok." },
+    { "ikon": "kalender", "judul": "Kalender & Pengingat", "teks": "Semua agenda dalam satu kalender, dengan pengingat email otomatis sebelum acara." }
+  ],
+  "langkahJudul": "Mulai dalam tiga langkah",
+  "langkah": [
+    { "judul": "Buat akun", "teks": "Daftar dengan email, verifikasi, lalu tunggu persetujuan admin." },
+    { "judul": "Ajukan atau jadwalkan", "teks": "Isi formulir singkat. Data pegawai dan peserta terisi dari basis data." },
+    { "judul": "Berkas jadi otomatis", "teks": "Dokumen dan PDF dibuat sesuai templat, lalu dikirim lewat email." }
+  ],
+  "faqJudul": "Pertanyaan yang sering diajukan",
+  "faq": [
+    { "q": "Bagaimana cara mendaftar?", "a": "Klik Buat Akun, isi data, lalu verifikasi email Anda. Akun aktif setelah disetujui admin." },
+    { "q": "Saya lupa kata sandi. Apa yang harus dilakukan?", "a": "Pilih Lupa password di halaman masuk. Kode pemulihan dikirim ke email terdaftar. Bila tetap bermasalah, hubungi kontak bantuan di bawah." },
+    { "q": "Berapa lama surat saya diproses?", "a": "Waktu proses tergantung jenis surat dan antrean verifikasi. Status pengajuan dapat dipantau langsung di menu Layanan Surat." },
+    { "q": "Apakah data saya aman?", "a": "Setiap akses memakai sesi bertoken dan hak akses per peran. Aktivitas penting dicatat dalam log yang dapat diaudit." },
+    { "q": "Bisakah dibuka lewat HP?", "a": "Bisa. Tampilan menyesuaikan layar ponsel, tablet, maupun komputer." },
+    { "q": "Ke mana saya meminta bantuan?", "a": "Hubungi kontak bantuan yang tertera di bagian bawah halaman ini." }
+  ],
+  "kontakJudul": "Butuh bantuan?",
+  "kontakSub": "Tim administrasi siap membantu pada jam kerja.",
+  "kontak": { "email": "admin@contoh.ac.id", "telp": "(021) 555-0123", "alamat": "Gedung Utama Lt. 2, Jl. Contoh No. 1, Kota Contoh", "jam": "Senin–Jumat, 08.00–16.00 WIB" },
+  "footer": "© {tahun} Fakultas Contoh. Seluruh hak dilindungi."
+}

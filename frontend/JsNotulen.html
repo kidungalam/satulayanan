@@ -1,0 +1,251 @@
+<script>
+        // ══════════════════════════════════════
+        // NOTULEN
+        // ══════════════════════════════════════
+        function execCmd(cmd) {
+            document.getElementById('notulen_editor').focus();
+            document.execCommand(cmd, false, null);
+        }
+
+        function execCmdVal(cmd, val) {
+            document.getElementById('notulen_editor').focus();
+            document.execCommand(cmd, false, val);
+        }
+
+        function insertNotulenTable() {
+            const rows = parseInt(prompt('Jumlah baris:', '3') || '0');
+            const cols = parseInt(prompt('Jumlah kolom:', '3') || '0');
+            if (!rows || !cols || rows < 1 || cols < 1) return;
+            let html = '<table border="1" style="border-collapse:collapse;width:100%;margin:8px 0;">';
+            // Header row
+            html += '<tr>';
+            for (let c = 0; c < cols; c++) html += '<th style="background:#f0f4ff;padding:6px 8px;border:1px solid #c8cfe8;font-size:.85rem;">Kolom ' + (c + 1) + '</th>';
+            html += '</tr>';
+            // Data rows
+            for (let r = 1; r < rows; r++) {
+                html += '<tr>';
+                for (let c = 0; c < cols; c++) html += '<td style="padding:6px 8px;border:1px solid #c8cfe8;font-size:.85rem;">&nbsp;</td>';
+                html += '</tr>';
+            }
+            html += '</table><p></p>';
+            document.getElementById('notulen_editor').focus();
+            document.execCommand('insertHTML', false, html);
+        }
+
+        function insertNotulenLink() {
+            const url = prompt('Masukkan URL:', 'https://');
+            if (!url || url === 'https://') return;
+            const txt = prompt('Teks tampilan:', url) || url;
+            document.getElementById('notulen_editor').focus();
+            document.execCommand('insertHTML', false, '<a href="' + url + '" target="_blank">' + txt + '</a>');
+        }
+
+        function loadRapatDropdownNotulen() {
+            srv.withSuccessHandler(function(list) {
+                const sel = document.getElementById('notulen_rapat_id');
+                while (sel.options.length > 1) sel.remove(1);
+                if (list) list.forEach(r => sel.add(new Option('[' + r.id + '] ' + r.nama + ' — ' + r.waktu, r.id + '|' + r.nama + '|' + r.waktu + '|' + r.lokasi + '|' + r.pengundang)));
+                $('.select2-rapat-notulen').trigger('change');
+            }).getListRapatForInput();
+        }
+
+        function onPilihRapatNotulen() {
+            const val = document.getElementById('notulen_rapat_id').value;
+            const d = document.getElementById('notulen_info_rapat');
+            if (!val) {
+                d.style.display = 'none';
+                return;
+            }
+            const p = val.split('|');
+            document.getElementById('notulen_info_waktu_tempat').innerText = (p[2] || '-') + ' | ' + (p[3] || '-');
+            document.getElementById('notulen_info_pengundang').innerText = p[4] || '-';
+            d.style.display = 'block';
+        }
+
+        function loadTabelNotulen() {
+            document.getElementById('tabel-notulen').innerHTML = skelBaris(6);
+            srv.swr.withSuccessHandler(function(list) {
+                _rawNtl = list || [];
+                renderPage('ntl');
+            }).getListNotulen();
+        }
+
+        function renderTabelNotulen(data) {
+            const tb = document.getElementById('tabel-notulen');
+            tb.innerHTML = '';
+            if (!data || !data.length) {
+                tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Belum ada notulen tersimpan.</td></tr>';
+                return;
+            }
+
+            data.forEach(r => {
+                const stClass = r.status === 'Final' ? 'badge-final' : 'badge-draft';
+                const tglIndoRapi = formatTanggalIndo24(r.tanggalRapat); // <-- Tanggal Indonesia 24 Jam
+
+                // Perubahan Otomatis: Tombol Cetak vs Tombol View
+                let aksiDocs = r.urlDocs ?
+                    `<a href="${safeUrl(r.urlDocs)}" target="_blank" class="btn btn-xs btn-success" style="font-size:0.68rem;"><i class="bi bi-eye me-1"></i>View Docs</a>` :
+                    `<button class="btn btn-xs btn-primary" title="Cetak Docs" onclick="cetakNotulen(${jsArg(r.idNotulen)}, 'docs')" style="font-size:0.68rem;"><i class="bi bi-printer me-1"></i>Docs</button>`;
+
+                let aksiPdf = r.urlPdf ?
+                    `<a href="${safeUrl(r.urlPdf)}" target="_blank" class="btn btn-xs btn-danger" style="font-size:0.68rem;"><i class="bi bi-eye me-1"></i>View PDF</a>` :
+                    `<button class="btn btn-xs btn-outline-danger" title="Cetak PDF" onclick="cetakNotulen(${jsArg(r.idNotulen)}, 'pdf')" style="font-size:0.68rem;"><i class="bi bi-printer me-1"></i>PDF</button>`;
+
+                tb.innerHTML += `<tr>
+      <td><span class="badge bg-light text-secondary border fw-semibold" style="font-size:.7rem;">${esc(r.idNotulen)}</span></td>
+      <td>
+        <div class="fw-semibold" style="font-size:.82rem;">${esc(r.judulRapat)}</div>
+        <small class="text-primary fw-bold"><i class="bi bi-calendar-check me-1" style="font-size:.67rem;"></i>${esc(tglIndoRapi)}</small>
+      </td>
+      <td class="text-center"><span class="badge bg-light text-dark border" style="font-size:.7rem;">${esc(r.keyword||'-')}</span></td>
+      <td style="font-size:.8rem;">${esc(r.dibuatOleh||'-')}</td>
+      <td class="text-center"><span class="badge-status ${esc(stClass)}">${esc(r.status||'Final')}</span></td>
+      <td class="text-center">
+        <div class="d-flex gap-1 justify-content-center flex-wrap mb-1">
+          <button class="btn btn-xs btn-outline-info" title="Baca Teks" onclick="bacaNotulen(${jsArg(r.idNotulen)})"><i class="bi bi-eye"></i></button>
+          <button class="btn btn-xs btn-outline-warning" title="Edit" onclick="editNotulen(${jsArg(r.idNotulen)})"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-xs btn-outline-danger" title="Hapus" onclick="hapusNotulenItem(${jsArg(r.idNotulen)})"><i class="bi bi-trash"></i></button>
+        </div>
+        <div class="d-flex gap-1 justify-content-center flex-wrap">
+          ${aksiDocs} ${aksiPdf}
+        </div>
+      </td>
+    </tr>`;
+            });
+        }
+
+        function simpanNotulen() {
+            _doSimpanNotulen('Final');
+        }
+
+        function simpanDraftNotulen() {
+            _doSimpanNotulen('Draft');
+        }
+
+        function _doSimpanNotulen(status) {
+            if (window._notulenLoading) return Swal.fire('Mohon tunggu', 'Isi notulen masih dimuat.', 'info');
+            const val = document.getElementById('notulen_rapat_id').value;
+            if (!val) return Swal.fire('Perhatian', 'Pilih rapat terlebih dahulu!', 'warning');
+            const isi = sanitizeHtml(document.getElementById('notulen_editor').innerHTML).trim();
+            if (!isi || isi === '<br>') return Swal.fire('Perhatian', 'Isi notulen tidak boleh kosong!', 'warning');
+            const keyword = document.getElementById('notulen_keyword').value.trim();
+            const p = val.split('|');
+            const editId = document.getElementById('notulen_edit_id').value;
+            Swal.fire({
+                title: 'Menyimpan ' + status + '...',
+                didOpen: () => Swal.showLoading()
+            });
+            srv.withSuccessHandler(function(res) {
+                if (res.success) {
+                    Swal.fire('Tersimpan!', res.message, 'success');
+                    resetFormNotulen();
+                    loadTabelNotulen();
+                } else Swal.fire('Gagal!', res.message, 'error');
+            }).simpanNotulen({
+                idNotulen: editId || null,
+                idRapat: p[0],
+                judulRapat: p[1],
+                tanggalRapat: p[2],
+                isiNotulen: isi,
+                dibuatOleh: currentUser.nama || 'Sistem',
+                status: status,
+                keyword: keyword
+            });
+        }
+
+        function editNotulen(idNotulen) {
+            const r = _rawNtl.find(x => x.idNotulen === idNotulen);
+            if (!r) return;
+
+            const sel = document.getElementById('notulen_rapat_id');
+            let matchedVal = "";
+            for (let i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].value.includes(r.idRapat)) {
+                    matchedVal = sel.options[i].value;
+                    break;
+                }
+            }
+
+            if (matchedVal) {
+                $(sel).val(matchedVal).trigger('change');
+            }
+
+            onPilihRapatNotulen();
+            window._notulenLoading = true;
+            document.getElementById('notulen_editor').innerHTML = '<p class="text-muted">Memuat isi notulen...</p>';
+            srv.withSuccessHandler(function(res) {
+                window._notulenLoading = false;
+                if (document.getElementById('notulen_edit_id').value !== idNotulen) return;     // pengguna sudah pindah
+                document.getElementById('notulen_editor').innerHTML = res.success ? sanitizeHtml(res.isi) : '';
+                if (!res.success) Swal.fire({ title: 'Gagal', text: res.message, icon: 'error' });
+            }).withFailureHandler(function(err) { window._notulenLoading = false; defaultServerFailure(err); }).getIsiNotulen(idNotulen);
+            document.getElementById('notulen_edit_id').value = r.idNotulen;
+            document.getElementById('notulen_status').value = r.status || 'Final';
+            document.getElementById('notulen_keyword').value = r.keyword || '';
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        }
+
+        function resetFormNotulen() {
+            window._notulenLoading = false;
+            document.getElementById('notulen_rapat_id').selectedIndex = 0;
+            $('.select2-rapat-notulen').trigger('change');
+            document.getElementById('notulen_editor').innerHTML = '';
+            document.getElementById('notulen_edit_id').value = '';
+            document.getElementById('notulen_info_rapat').style.display = 'none';
+            document.getElementById('notulen_keyword').value = '';
+        }
+
+        function bacaNotulen(idNotulen) {
+            const r = _rawNtl.find(x => x.idNotulen === idNotulen);
+            if (!r) return;
+            document.getElementById('modal_notulen_judul').innerText = r.judulRapat;
+            document.getElementById('modal_notulen_meta').innerHTML = `<i class="bi bi-hash me-1"></i>${esc(r.idNotulen)} &nbsp;|&nbsp; <i class="bi bi-calendar me-1"></i>${esc(formatTanggalIndo24(r.tanggalRapat))} &nbsp;|&nbsp; <i class="bi bi-person me-1"></i>${esc(r.dibuatOleh||'-')} &nbsp;|&nbsp; <span class="badge-status ${esc(r.status==='Final'?'badge-final':'badge-draft')}">${esc(r.status||'Final')}</span> ${r.keyword?'&nbsp;|&nbsp; <span class="badge bg-light text-dark border">🔑 '+esc(r.keyword)+'</span>':''}`;
+            const isiEl = document.getElementById('modal_notulen_isi');
+            isiEl.innerHTML = '<div class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Memuat isi notulen...</div>';
+            new bootstrap.Modal(document.getElementById('modalBacaNotulen')).show();
+            srv.withSuccessHandler(function(res) {
+                isiEl.innerHTML = res.success ? sanitizeHtml(res.isi) : esc(res.message || 'Gagal memuat isi notulen.');
+            }).getIsiNotulen(idNotulen);
+        }
+
+        function hapusNotulenItem(id) {
+            konfirmasiHapus({ jenis: 'Notulen', nama: khNama('ntl', id, 'judul', 'idNotulen') || id }).then(r => {
+                if (r.isConfirmed) srv.withSuccessHandler(function(res) {
+                    if (res.success) {
+                        Swal.fire('Dihapus!', res.message, 'success');
+                        loadTabelNotulen();
+                    } else Swal.fire('Gagal!', res.message, 'error');
+                }).hapusNotulen(id);
+            });
+        }
+
+        function cetakNotulen(idNotulen, format) {
+            let formatText = format === 'pdf' ? 'PDF' : 'Google Docs';
+            Swal.fire({
+                title: `Membuat ${formatText}...`,
+                html: 'Menyusun dokumen notulen. Silakan tunggu.',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+            srv.withSuccessHandler(function(res) {
+                if (res.success) {
+                    Swal.fire({
+                        title: 'Berhasil!',
+                        text: res.message,
+                        icon: 'success',
+                        confirmButtonText: 'Buka Dokumen',
+                        showCancelButton: true,
+                        cancelButtonText: 'Tutup'
+                    }).then(r => {
+                        if (r.isConfirmed) window.open(res.url, '_blank');
+                    });
+                } else {
+                    Swal.fire('Gagal!', res.message, 'error');
+                }
+            }).generateCetakNotulen(idNotulen, format);
+        }
+
+</script>

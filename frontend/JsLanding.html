@@ -1,0 +1,122 @@
+<script>
+    // ---------- Editor Halaman Depan (Landing Page) di Pengaturan ----------
+    const LN_IKON = ['rapat','surat','nomor','layanan','ruang','kalender','aset','berkas','notif','aman','laporan','ekspedisi','user','cek','bintang','jam'];
+    const LN_IKON_NAMA = { rapat:'Rapat / orang', surat:'Surat', nomor:'Nomor', layanan:'Layanan / email', ruang:'Gedung / ruang', kalender:'Kalender', aset:'Aset / kotak', berkas:'Folder berkas', notif:'Pengingat', aman:'Keamanan', laporan:'Laporan / grafik', ekspedisi:'Kirim', user:'Pengguna', cek:'Centang', bintang:'Bintang', jam:'Jam' };
+    const LN_MAKS = { fitur: 8, langkah: 5, faq: 12 };
+    let _lnDef = null, _lnPvTimer = null, _lnPvModal = null;
+
+    function lnV(id) { const e = document.getElementById(id); return e ? e.value.trim() : ''; }
+    function lnSet(id, v) { const e = document.getElementById(id); if (e) e.value = v || ''; }
+    function lnSkalar() { return ['instansi', 'heroBadge', 'heroJudul', 'heroSub', 'ctaMasuk', 'ctaDaftar', 'footer', 'fiturJudul', 'fiturSub', 'langkahJudul', 'faqJudul', 'kontakJudul', 'kontakSub']; }
+
+    function lnBaris(jenis, o) {
+        o = o || {};
+        const d = document.createElement('div');
+        d.className = 'd-flex gap-2 align-items-start mb-2 ln-row'; d.dataset.jenis = jenis;
+        let h = '';
+        if (jenis === 'fitur') {
+            h += '<select class="form-select form-select-sm ln-ik" style="width:150px;flex:none" title="Ikon">' + LN_IKON.map(k => '<option value="' + k + '"' + (k === o.ikon ? ' selected' : '') + '>' + LN_IKON_NAMA[k] + '</option>').join('') + '</select>';
+            h += '<div class="flex-grow-1"><input type="text" class="form-control form-control-sm mb-1 ln-j" maxlength="40" placeholder="Judul" value="' + esc(o.judul || '') + '"><input type="text" class="form-control form-control-sm ln-t" maxlength="180" placeholder="Keterangan singkat" value="' + esc(o.teks || '') + '"></div>';
+        } else if (jenis === 'langkah') {
+            h += '<div class="flex-grow-1"><input type="text" class="form-control form-control-sm mb-1 ln-j" maxlength="40" placeholder="Judul langkah" value="' + esc(o.judul || '') + '"><input type="text" class="form-control form-control-sm ln-t" maxlength="160" placeholder="Keterangan" value="' + esc(o.teks || '') + '"></div>';
+        } else {
+            h += '<div class="flex-grow-1"><input type="text" class="form-control form-control-sm mb-1 ln-q" maxlength="140" placeholder="Pertanyaan" value="' + esc(o.q || '') + '"><textarea class="form-control form-control-sm ln-a" rows="2" maxlength="600" placeholder="Jawaban">' + esc(o.a || '') + '</textarea></div>';
+        }
+        h += '<div class="d-flex flex-column gap-1"><button type="button" class="btn btn-sm btn-outline-secondary px-2 py-0" title="Naik" onclick="lnGeser(this,-1)"><i class="bi bi-chevron-up"></i></button><button type="button" class="btn btn-sm btn-outline-secondary px-2 py-0" title="Turun" onclick="lnGeser(this,1)"><i class="bi bi-chevron-down"></i></button></div>';
+        h += '<button type="button" class="btn btn-sm btn-outline-danger" title="Hapus" onclick="lnHapus(this)"><i class="bi bi-trash"></i></button>';
+        d.innerHTML = h;
+        d.addEventListener('input', lnPvTunda); d.addEventListener('change', lnPvTunda);
+        return d;
+    }
+    function lnIsi(jenis, arr) {
+        const box = document.getElementById('ln_' + jenis); if (!box) return;
+        box.innerHTML = ''; (arr || []).forEach(o => box.appendChild(lnBaris(jenis, o)));
+    }
+    function lnTambah(jenis) {
+        const box = document.getElementById('ln_' + jenis);
+        if (box.children.length >= LN_MAKS[jenis]) return Swal.fire('Batas tercapai', 'Maksimal ' + LN_MAKS[jenis] + ' butir.', 'info');
+        const b = lnBaris(jenis, jenis === 'fitur' ? { ikon: 'bintang' } : {}); box.appendChild(b);
+        const f = b.querySelector('input'); if (f) f.focus(); lnPvTunda();
+    }
+    function lnHapus(btn) { btn.closest('.ln-row').remove(); lnPvTunda(); }
+    function lnGeser(btn, arah) {
+        const r = btn.closest('.ln-row'), p = r.parentNode;
+        if (arah < 0 && r.previousElementSibling) p.insertBefore(r, r.previousElementSibling);
+        else if (arah > 0 && r.nextElementSibling) p.insertBefore(r.nextElementSibling, r);
+        lnPvTunda();
+    }
+    function lnBacaArr(jenis) {
+        return Array.from(document.querySelectorAll('#ln_' + jenis + ' .ln-row')).map(r => {
+            if (jenis === 'faq') return { q: r.querySelector('.ln-q').value.trim(), a: r.querySelector('.ln-a').value.trim() };
+            const o = { judul: r.querySelector('.ln-j').value.trim(), teks: r.querySelector('.ln-t').value.trim() };
+            if (jenis === 'fitur') o.ikon = r.querySelector('.ln-ik').value;
+            return o;
+        }).filter(o => (o.judul || o.q));
+    }
+
+    // dipanggil JsAdmin saat Pengaturan dimuat
+    function lnMuat(data) {
+        _lnDef = data.landingDefault || null;
+        let c = {}; try { c = data.landingRaw ? JSON.parse(data.landingRaw) : {}; } catch (e) { c = {}; }
+        const d = _lnDef || {};
+        lnSet('ln_aktif', c.aktif === false ? 'TIDAK' : 'YA'); lnSet('ln_tema', c.tema || 'auto');
+        lnSkalar().forEach(k => { const e = document.getElementById('ln_' + k); if (e) { e.value = c[k] || ''; e.placeholder = d[k] || ''; } });
+        const kk = c.kontak || {}, dk = d.kontak || {};
+        ['email', 'telp', 'alamat', 'jam'].forEach(k => { lnSet('ln_k_' + k, kk[k] || ''); const e = document.getElementById('ln_k_' + k); if (e) e.placeholder = dk[k] || ''; });
+        ['fitur', 'langkah', 'faq'].forEach(j => lnIsi(j, (c[j] && c[j].length) ? c[j] : (d[j] || [])));
+        document.querySelectorAll('.ln-in').forEach(e => { e.oninput = lnPvTunda; });
+    }
+
+    // dikumpulkan JsAdmin saat menyimpan
+    function lnKumpul() {
+        if (!_lnDef) return null;            // belum termuat: server tidak akan menimpa isi tersimpan
+        const o = { aktif: lnV('ln_aktif') !== 'TIDAK', tema: lnV('ln_tema') || 'auto', kontak: { email: lnV('ln_k_email'), telp: lnV('ln_k_telp'), alamat: lnV('ln_k_alamat'), jam: lnV('ln_k_jam') } };
+        lnSkalar().forEach(k => { const v = lnV('ln_' + k); o[k] = (v === (_lnDef[k] || '')) ? '' : v; });   // sama dengan bawaan = tetap ikut bawaan
+        ['fitur', 'langkah', 'faq'].forEach(j => { const a = lnBacaArr(j); o[j] = JSON.stringify(a) === JSON.stringify(_lnDef[j] || []) ? [] : a; });
+        return o;
+    }
+
+    function lnBawaan() {
+        Swal.fire({ title: 'Kembalikan ke bawaan?', text: 'Semua isian halaman depan di formulir ini dikosongkan. Perubahan baru tersimpan setelah menekan Simpan.', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, kembalikan', cancelButtonText: 'Batal' }).then(r => {
+            if (r.isConfirmed) { lnMuat({ landingDefault: _lnDef, landingRaw: '' }); lnPvTunda(); }
+        });
+    }
+
+    // ---------- Pratinjau ----------
+    function lnUrlLanding() {
+        if (!window.SIMRAPAT_API_URL) return null;                       // aplikasi masih di Apps Script
+        try { return new URL('../', location.href).href.split('#')[0] + '?pratinjau=1'; } catch (e) { return null; }
+    }
+    function lnBrand() {
+        return { judul: lnV('cfg_login_judul'), tagline: lnV('cfg_login_tagline'), logo: lnV('cfg_login_logo'), daftarAktif: lnV('cfg_daftar_aktif') !== 'TIDAK' };
+    }
+    function lnKirim() {
+        const f = document.getElementById('lnPvFrame'); if (!f || !f.contentWindow) return;
+        const c = lnKumpul() || {};
+        // pratinjau memakai isi mentah (bawaan diisi oleh halaman depan sendiri)
+        f.contentWindow.postMessage({ type: 'landing-data', landing: c, brand: lnBrand() }, location.origin);
+    }
+    function lnPvTunda() { if (!_lnPvModal) return; clearTimeout(_lnPvTimer); _lnPvTimer = setTimeout(lnKirim, 250); }
+    function lnPratinjau() {
+        const url = lnUrlLanding();
+        if (!url) return Swal.fire({ icon: 'info', title: 'Pratinjau belum tersedia', html: 'Pratinjau tampil bila aplikasi dibuka dari GitHub Pages (halaman depan berada satu tingkat di atas aplikasi).<br>Isian di sini tetap dapat disimpan dan akan dipakai setelah migrasi.' });
+        let m = document.getElementById('lnPvModal');
+        if (!m) {
+            m = document.createElement('div'); m.className = 'modal fade'; m.id = 'lnPvModal'; m.tabIndex = -1;
+            m.innerHTML = '<div class="modal-dialog modal-fullscreen"><div class="modal-content">' +
+                '<div class="modal-header py-2 flex-wrap gap-2"><h6 class="modal-title me-auto"><i class="bi bi-eye me-1"></i>Pratinjau Halaman Depan <small class="text-muted fw-normal">(langsung mengikuti isian, belum disimpan)</small></h6>' +
+                '<div class="btn-group btn-group-sm" id="lnPvUk"><button type="button" class="btn btn-outline-secondary active" data-w="100%">Komputer</button><button type="button" class="btn btn-outline-secondary" data-w="820px">Tablet</button><button type="button" class="btn btn-outline-secondary" data-w="390px">HP</button></div>' +
+                '<div class="btn-group btn-group-sm" id="lnPvTm"><button type="button" class="btn btn-outline-secondary active" data-t="terang"><i class="bi bi-sun"></i> Terang</button><button type="button" class="btn btn-outline-secondary" data-t="gelap"><i class="bi bi-moon-stars"></i> Gelap</button></div>' +
+                '<button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>' +
+                '<div class="modal-body p-0 d-flex justify-content-center" style="background:#e9edf5;"><iframe id="lnPvFrame" title="Pratinjau" style="border:0;width:100%;height:100%;background:#fff;transition:width .3s ease;"></iframe></div></div></div>';
+            document.body.appendChild(m);
+            m.querySelectorAll('#lnPvUk button').forEach(b => b.onclick = () => { m.querySelectorAll('#lnPvUk button').forEach(x => x.classList.toggle('active', x === b)); document.getElementById('lnPvFrame').style.width = b.dataset.w; });
+            m.querySelectorAll('#lnPvTm button').forEach(b => b.onclick = () => { m.querySelectorAll('#lnPvTm button').forEach(x => x.classList.toggle('active', x === b)); document.getElementById('lnPvFrame').contentWindow.postMessage({ type: 'landing-tema', t: b.dataset.t }, location.origin); });
+            m.addEventListener('hidden.bs.modal', () => { _lnPvModal = null; const f = document.getElementById('lnPvFrame'); if (f) f.src = 'about:blank'; });
+            window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'landing-siap' && _lnPvModal) { lnKirim(); const t = m.querySelector('#lnPvTm .active'); if (t && t.dataset.t === 'gelap') document.getElementById('lnPvFrame').contentWindow.postMessage({ type: 'landing-tema', t: 'gelap' }, location.origin); } });
+        }
+        _lnPvModal = bootstrap.Modal.getOrCreateInstance(m);
+        const f = document.getElementById('lnPvFrame'); f.src = url;
+        _lnPvModal.show();
+    }
+</script>

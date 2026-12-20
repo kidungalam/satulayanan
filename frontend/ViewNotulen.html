@@ -1,0 +1,146 @@
+                <div id="menu-notulen" class="app-section">
+                    <div class="page-title mb-1"><i class="bi bi-journal-text text-primary me-2"></i>Notulen Rapat</div>
+                    <div class="page-sub mb-3">Buat dan kelola notulensi hasil rapat.</div>
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <div class="custom-card p-4">
+                                <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-pencil-square text-success me-1"></i>Form Notulen</h6>
+                                <div class="mb-3">
+                                    <label class="form-label">Pilih Rapat <span class="text-danger">*</span></label>
+                                    <select class="form-select select2-rapat-notulen" id="notulen_rapat_id" style="width:100%;" onchange="onPilihRapatNotulen()">
+                                        <option value="">-- Pilih atau Cari Rapat --</option>
+                                    </select>
+                                </div>
+                                <div id="notulen_info_rapat" style="display:none;" class="mb-3">
+                                    <div class="p-2 rounded" style="background:#f8f9ff;border:1px solid #e2e8f0;font-size:.82rem;">
+                                        <div class="detail-label">Waktu & Tempat</div>
+                                        <div class="detail-value" id="notulen_info_waktu_tempat">-</div>
+                                        <div class="detail-label">Pengundang</div>
+                                        <div class="detail-value" id="notulen_info_pengundang">-</div>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Status Notulen</label>
+                                    <select class="form-select form-select-sm" id="notulen_status">
+                                        <option value="Draft">📝 Draft</option>
+                                        <option value="Final" selected>✅ Final</option>
+                                    </select>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Kata Kunci / Pembahasan</label>
+                                    <input type="text" class="form-control form-control-sm" id="notulen_keyword" placeholder="Misal: anggaran, proyek, koordinasi..." />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Isi Notulen <span class="text-danger">*</span></label>
+                                    <div class="notulen-toolbar">
+                                        <!-- Jenis & Ukuran Huruf -->
+                                        <select id="ntl_fontname" onchange="execCmdVal('fontName',this.value)" title="Jenis Huruf" style="font-size:.75rem;border:1px solid #e2e8f0;border-radius:5px;padding:2px 4px;height:26px;cursor:pointer;max-width:100px;">
+                                            <option value="Arial">Arial</option>
+                                            <option value="'Times New Roman'">Times New Roman</option>
+                                            <option value="'Courier New'">Courier New</option>
+                                            <option value="Georgia">Georgia</option>
+                                            <option value="Verdana">Verdana</option>
+                                            <option value="Tahoma">Tahoma</option>
+                                            <option value="'Segoe UI'">Segoe UI</option>
+                                        </select>
+                                        <select id="ntl_fontsize" onchange="execCmdVal('fontSize',this.value)" title="Ukuran Huruf" style="font-size:.75rem;border:1px solid #e2e8f0;border-radius:5px;padding:2px 4px;height:26px;cursor:pointer;width:52px;">
+                                            <option value="1">8</option>
+                                            <option value="2">10</option>
+                                            <option value="3" selected>12</option>
+                                            <option value="4">14</option>
+                                            <option value="5">18</option>
+                                            <option value="6">24</option>
+                                            <option value="7">36</option>
+                                        </select>
+                                        <span class="ntl-sep"></span>
+                                        <!-- Format Teks -->
+                                        <button onclick="execCmd('bold')" title="Bold (Ctrl+B)"><b>B</b></button>
+                                        <button onclick="execCmd('italic')" title="Italic (Ctrl+I)"><i>I</i></button>
+                                        <button onclick="execCmd('underline')" title="Underline (Ctrl+U)"><u>U</u></button>
+                                        <button onclick="execCmd('strikeThrough')" title="Coret"><s>S</s></button>
+                                        <button onclick="execCmd('superscript')" title="Superscript" style="font-size:.7rem;">x²</button>
+                                        <button onclick="execCmd('subscript')" title="Subscript" style="font-size:.7rem;">x₂</button>
+                                        <span class="ntl-sep"></span>
+                                        <!-- Warna Huruf & Blok -->
+                                        <span title="Warna Huruf" style="display:inline-flex;align-items:center;gap:2px;font-size:.75rem;font-weight:700;">
+                                            <span style="font-size:.75rem;font-weight:700;">A</span>
+                                            <input type="color" id="ntl_color" value="#000000" title="Warna Huruf" onchange="execCmdVal('foreColor',this.value)" style="width:20px;height:20px;border:none;padding:0;cursor:pointer;border-radius:3px;">
+                                        </span>
+                                        <span title="Blok Warna (Highlight)" style="display:inline-flex;align-items:center;gap:2px;">
+                                            <span style="font-size:.7rem;font-weight:700;">🖌</span>
+                                            <input type="color" id="ntl_bgcolor" value="#FFFF00" title="Warna Latar" onchange="execCmdVal('hiliteColor',this.value)" style="width:20px;height:20px;border:none;padding:0;cursor:pointer;border-radius:3px;">
+                                        </span>
+                                        <span class="ntl-sep"></span>
+                                        <!-- Rata Teks -->
+                                        <button onclick="execCmd('justifyLeft')" title="Rata Kiri">≡L</button>
+                                        <button onclick="execCmd('justifyCenter')" title="Rata Tengah">≡C</button>
+                                        <button onclick="execCmd('justifyRight')" title="Rata Kanan">≡R</button>
+                                        <button onclick="execCmd('justifyFull')" title="Rata Kanan-Kiri">≡J</button>
+                                        <span class="ntl-sep"></span>
+                                        <!-- List & Indent -->
+                                        <button onclick="execCmd('insertUnorderedList')" title="Bullet List">• List</button>
+                                        <button onclick="execCmd('insertOrderedList')" title="Numbered List">1. List</button>
+                                        <button onclick="execCmd('indent')" title="Tambah Indent">→|</button>
+                                        <button onclick="execCmd('outdent')" title="Kurangi Indent">|←</button>
+                                        <span class="ntl-sep"></span>
+                                        <!-- Tabel -->
+                                        <button onclick="insertNotulenTable()" title="Sisipkan Tabel" style="font-size:.72rem;"><i class="bi bi-table"></i> Tabel</button>
+                                        <!-- Link -->
+                                        <button onclick="insertNotulenLink()" title="Sisipkan Link" style="font-size:.72rem;"><i class="bi bi-link-45deg"></i></button>
+                                        <!-- Garis Horizontal -->
+                                        <button onclick="execCmd('insertHorizontalRule')" title="Garis Pembatas" style="font-size:.72rem;">―</button>
+                                        <span class="ntl-sep"></span>
+                                        <!-- Hapus Format -->
+                                        <button onclick="execCmd('removeFormat')" title="Hapus Semua Format" style="font-size:.68rem;">✕Fmt</button>
+                                    </div>
+                                    <div id="notulen_editor" class="notulen-editor" contenteditable="true" placeholder="Ketik isi notulen di sini..."></div>
+                                </div>
+                                <input type="hidden" id="notulen_edit_id" value="">
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-gradient flex-grow-1" onclick="simpanNotulen()"><i class="bi bi-save me-1"></i>Simpan Notulen</button>
+                                    <button class="btn btn-outline-warning" onclick="simpanDraftNotulen()" title="Simpan sebagai Draft"><i class="bi bi-file-earmark me-1"></i>Draft</button>
+                                    <button class="btn btn-outline-secondary" onclick="resetFormNotulen()"><i class="bi bi-x-lg"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                <h6 class="fw-bold mb-0" style="font-size:.9rem;"><i class="bi bi-list-ul text-primary me-1"></i>Daftar Notulen</h6>
+                                <div class="d-flex gap-2"><input type="text" id="ntl_search" class="form-control form-control-sm" placeholder="🔍 Cari..." style="width:170px;" oninput="renderPage('ntl')"><button class="btn btn-sm btn-outline-primary" onclick="loadTabelNotulen()"><i class="bi bi-arrow-clockwise"></i></button></div>
+                            </div>
+                            <div class="custom-card p-0">
+                                <div class="table-wrap">
+                                    <table class="simrapat-table" style="min-width:650px;">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:90px;text-align:center;">ID Notulen</th>
+                                                <th style="width:180px;text-align:center;">Judul Rapat & Tanggal</th>
+                                                <th style="width:80px;text-align:center;">Kata Kunci</th>
+                                                <th style="width:100px;text-align:center;">Dibuat Oleh</th>
+                                                <th style="width:65px;text-align:center;">Status</th>
+                                                <th style="width:160px;text-align:center;">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tabel-notulen">
+                                            <tr>
+                                                <td colspan="6" class="text-center text-muted py-4">Memuat data...</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="pagination-bar px-3">
+                                    <div class="d-flex align-items-center gap-2"><span class="page-info" id="ntl_page_info"></span></div>
+                                    <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="ntl_per_page" onchange="changePerPage('ntl')">
+                                            <option value="10">10/hal</option>
+                                            <option value="20">20/hal</option>
+                                            <option value="50">50/hal</option>
+                                            <option value="100">100/hal</option>
+                                        </select>
+                                        <div class="page-btns" id="ntl_page_btns"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+

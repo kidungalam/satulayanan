@@ -1,0 +1,30 @@
+                <div id="menu-riwayat-pegawai" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-person-lines-fill text-primary me-2"></i>Riwayat Pegawai</div>
+                            <div class="page-sub">Semua rapat, surat tugas, dan kepanitiaan yang melibatkan satu pegawai.</div>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="eksporRiwayatExcel()"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+                    </div>
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <div style="width:320px;max-width:100%;"><select id="rw_pegawai" class="form-select form-select-sm"><option value="">-- Pilih pegawai --</option></select></div>
+                        <select id="rw_tahun" class="form-select form-select-sm" style="width:130px;"><option value="0">Semua Tahun</option></select>
+                        <select id="rw_jenis" class="form-select form-select-sm" style="width:150px;" onchange="filterRiwayat()">
+                            <option value="">Semua Jenis</option><option value="rapat">Rapat</option><option value="st">Surat Tugas</option><option value="panitia">Panitia</option>
+                        </select>
+                        <button class="btn btn-gradient btn-sm" onclick="loadRiwayatPegawai()"><i class="bi bi-eye me-1"></i>Tampilkan</button>
+                    </div>
+                    <div id="rw-ringkas" class="mb-3"></div>
+                    <div class="custom-card p-0">
+                        <div class="table-wrap" style="max-height:62vh;overflow-y:auto;">
+                            <table class="simrapat-table" style="min-width:900px;">
+                                <thead><tr>
+                                    <th style="width:100px;text-align:center;">Jenis</th><th style="width:150px;text-align:center;">ID</th><th style="text-align:center;">Kegiatan</th>
+                                    <th style="width:190px;text-align:center;">Tanggal / Jam</th><th style="width:130px;text-align:center;">Tempat</th><th style="width:150px;text-align:center;">Peran / Tugas</th><th style="width:120px;text-align:center;">Status</th>
+                                </tr></thead>
+                                <tbody id="rw-tbody"><tr><td colspan="7" class="text-center text-muted py-4">Pilih pegawai lalu klik &quot;Tampilkan&quot;.</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+

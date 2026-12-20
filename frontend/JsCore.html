@@ -1,0 +1,737 @@
+<script>
+        // ══════════════════════════════════════
+        // KEAMANAN: escape, sanitasi, dan pemanggil server bertoken (FASE 1)
+        // ══════════════════════════════════════
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const safeUrl = u => esc(/^https?:\/\//i.test(String(u || '')) ? u : '#');     // cegah javascript: pada href
+        const jsArg = v => esc(JSON.stringify(String(v ?? '')));                          // literal string JS aman di dalam atribut onclick="..."
+
+        function sanitizeHtml(h) {
+            const s = String(h ?? '');
+            if (!window.DOMPurify) return esc(s);                                          // CDN gagal -> tampilkan sebagai teks, bukan HTML
+            if (!window._dpHook) {
+                DOMPurify.addHook('afterSanitizeAttributes', function(n) { if (n.tagName === 'A') n.setAttribute('rel', 'noopener noreferrer'); });
+                window._dpHook = true;
+            }
+            return DOMPurify.sanitize(s, { FORBID_TAGS: ['style', 'form', 'iframe', 'object', 'embed', 'link', 'meta'], ADD_ATTR: ['target'] });
+        }
+
+        function getToken() { return (typeof currentUser !== 'undefined' && currentUser && currentUser.token) || ''; }
+
+        function defaultServerFailure(err) {
+            const msg = String((err && err.message) || err || 'Terjadi kesalahan pada server.');
+            if (/WAJIB_GANTI/.test(msg)) { if (typeof mulaiWajibGanti === 'function' && currentUser && currentUser.token) mulaiWajibGanti(currentUser); return; }
+            if (/SESI_BERAKHIR/.test(msg)) {
+                const app = document.getElementById('app-container');
+                if (app && app.style.display !== 'none') {          // hanya sekali, walau banyak panggilan paralel gagal
+                    forceLogout();
+                    Swal.fire({ title: 'Sesi Berakhir', text: 'Sesi Anda telah berakhir. Silakan login kembali.', icon: 'info' });
+                }
+                return;
+            }
+            Swal.fire({ title: 'Tidak Dapat Memproses', text: msg.replace(/^.*?AKSES_DITOLAK:\s*/, ''), icon: 'error' });
+        }
+
+        // srv.withSuccessHandler(fn)[.withFailureHandler(fn)].namaFungsi(args) -> google.script.run + token sesi otomatis
+        // + penanganan gagal bawaan (spinner tidak lagi menggantung saat server error/timeout).
+        // fungsi server yang dipanggil TANPA token (halaman login: masuk, daftar akun, lupa password)
+        const SRV_PUBLIK = ['prosesLoginManual', 'getBrandingLogin', 'daftarAkunBaru', 'getProdiPublik', 'verifikasiEmailAkun', 'mintaResetPassword', 'resetPasswordDenganKode'];
+        // ---- Penghubung ke server (Tahap 2) ----
+        // Di Apps Script: pakai google.script.run. Bila window.SIMRAPAT_API_URL diisi (tampilan dihosting di GitHub Pages dsb.),
+        // semua panggilan server dikirim sebagai POST JSON ke URL Web App. Seluruh kode menu tidak perlu tahu bedanya.
+        const SRV_API_URL = String((typeof window !== 'undefined' && window.SIMRAPAT_API_URL) || '').trim();
+        const SRV_API_BATAS_MS = 90000;
+        function panggilServer(nama, args, ok, gagal) {
+            if (!SRV_API_URL) {
+                const r = google.script.run.withSuccessHandler(ok).withFailureHandler(gagal);
+                return r[nama].apply(r, args);
+            }
+            const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const t = ctl ? setTimeout(function() { ctl.abort(); }, SRV_API_BATAS_MS) : null;
+            fetch(SRV_API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: nama, args: args }), signal: ctl ? ctl.signal : undefined })
+                .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(function(j) { if (t) clearTimeout(t); if (j && j.ok) ok(j.data); else gagal(new Error((j && j.error) || 'Server tidak menjawab dengan benar.')); })
+                .catch(function(e) { if (t) clearTimeout(t); gagal(e && e.name === 'AbortError' ? new Error('timed out') : e); });
+        }
+
+        // ---- Percepatan antarmuka (Tahap 1) ----
+        // Cache di memori untuk pembacaan daftar. Dua mode, dipilih per pemanggilan:
+        //   srv.swr.withSuccessHandler(fn).getX()  : tampilkan data tersimpan SEKETIKA, lalu perbarui diam-diam bila server menjawab beda
+        //   srv.ttl.withSuccessHandler(fn).getX()  : pakai data tersimpan (maks. 3 menit) tanpa menghubungi server
+        // Pemanggilan non-baca (simpan/hapus/dll.) mengosongkan seluruh cache agar data tidak basi setelah perubahan.
+        const SRV_CACHE = (function() {
+            const peta = new Map(), jalan = new Map();
+            const MAKS_UMUR = 10 * 60 * 1000, UMUR_TTL = 3 * 60 * 1000;
+            return {
+                kunci: function(prop, args) { return String(getToken() || '') + '|' + prop + '|' + JSON.stringify(args); },
+                ambil: function(k) { const e = peta.get(k); return e && (Date.now() - e.t) < MAKS_UMUR ? e : null; },
+                simpan: function(k, data) { try { peta.set(k, { t: Date.now(), j: JSON.stringify(data === undefined ? null : data) }); } catch (e) {} },
+                kosongkan: function() { peta.clear(); },
+                jalan: jalan
+            };
+        })();
+        window.srvCacheKosongkan = function() { SRV_CACHE.kosongkan(); };
+
+        // bilah kemajuan tipis di atas layar: tampil bila ada panggilan server yang berjalan > 250 ms
+        const SRV_BAR = (function() {
+            let n = 0, timer = null, el = null;
+            function pastikan() {
+                if (el) return el;
+                const st = document.createElement('style');
+                st.textContent = '#srv-bar{position:fixed;top:0;left:0;height:3px;width:0;z-index:99999;background:linear-gradient(90deg,#667eea,#38b2ac);opacity:0;transition:width .4s ease,opacity .25s ease;pointer-events:none;box-shadow:0 0 6px rgba(102,126,234,.6);}';
+                document.head.appendChild(st);
+                el = document.createElement('div'); el.id = 'srv-bar'; document.body.appendChild(el);
+                return el;
+            }
+            return {
+                mulai: function() { n++; if (n === 1) { clearTimeout(timer); timer = setTimeout(function() { if (n > 0) { const b = pastikan(); b.style.opacity = '1'; b.style.width = '70%'; } }, 250); } },
+                selesai: function() { n = Math.max(0, n - 1); if (n === 0) { clearTimeout(timer); if (el) { el.style.width = '100%'; setTimeout(function() { if (n === 0 && el) { el.style.opacity = '0'; setTimeout(function() { if (n === 0 && el) el.style.width = '0'; }, 300); } }, 180); } } }
+            };
+        })();
+
+        // kerangka tabel (skeleton) pengganti tulisan "Memuat..."
+        function skelBaris(kolom, baris) {
+            kolom = kolom || 5; baris = baris || 6;
+            let h = '';
+            for (let r = 0; r < baris; r++) { h += '<tr class="skel-row">'; for (let c = 0; c < kolom; c++) h += '<td><span class="skel" style="width:' + (c === 0 ? 62 : (c === 1 ? 88 : 40 + ((r * 7 + c * 13) % 45))) + '%"></span></td>'; h += '</tr>'; }
+            return h;
+        }
+
+        const srv = (function() {
+            const BACA = /^(get|cek|cari|baca|muat|layanan(Notif|Laporan|Antrean|TiketSaya|Katalog|KatalogAdmin|Detail|ProfilGet|CariOrang|CariPemohon|DaftarPemohon)$|profilUbah(Daftar|Saya)$|aset(Katalog|Saya|Daftar))/i;
+            const TANPA_KOSONG = /^(logoutSession|pingSesi|layananTandaiBaca|catatAktivitas)$/;   // bukan perubahan data: cache dipertahankan
+            // pemanasan: ambil data ke cache tanpa menampilkan apa pun (dipakai saat kursor menyentuh menu)
+            function panaskan(prop, args) {
+                args = args || [];
+                const k = SRV_CACHE.kunci(prop, args), e = SRV_CACHE.ambil(k);
+                if ((e && (Date.now() - e.t) < 30000) || SRV_CACHE.jalan.has(k)) return;
+                const p = [];
+                SRV_CACHE.jalan.set(k, p);
+                try {
+                    panggilServer(prop, [getToken()].concat(args),
+                        function(d) { SRV_CACHE.simpan(k, d); SRV_CACHE.jalan.delete(k); p.forEach(function(x) { if (x.ok) { try { x.ok(d); } catch (z) {} } }); },
+                        function(err) { SRV_CACHE.jalan.delete(k); p.forEach(function(x) { if (x.basi === null) (x.gagal || defaultServerFailure)(err); }); });
+                } catch (e2) { SRV_CACHE.jalan.delete(k); }
+            }
+            function wrap(success, failure, mode) {
+                return new Proxy({}, {
+                    get(_, prop) {
+                        if (prop === 'withSuccessHandler') return fn => wrap(fn, failure, mode);
+                        if (prop === 'withFailureHandler') return fn => wrap(success, fn, mode);
+                        if (prop === '__panaskan') return panaskan;
+                        if (prop === 'swr') return wrap(success, failure, 'swr');
+                        if (prop === 'ttl') return wrap(success, failure, 'ttl');
+                        return function(...args) {
+                            const publik = SRV_PUBLIK.indexOf(prop) !== -1;
+                            const callArgs = publik ? args : [getToken(), ...args];
+                            const bolehUlang = BACA.test(String(prop));
+                            const pakaiCache = !!mode && bolehUlang && !publik;
+                            const kunci = pakaiCache ? SRV_CACHE.kunci(prop, args) : null;
+                            if (!bolehUlang && !TANPA_KOSONG.test(String(prop))) SRV_CACHE.kosongkan();
+
+                            let basiDikirim = null;                                  // JSON data tersimpan yang sudah ditampilkan
+                            if (pakaiCache) {
+                                const e = SRV_CACHE.ambil(kunci);
+                                if (e) {
+                                    if (success) { try { success(JSON.parse(e.j)); } catch (x) { console.error(x); } }
+                                    if (mode === 'ttl' && (Date.now() - e.t) < 3 * 60 * 1000) return;   // masih segar: tidak perlu ke server
+                                    basiDikirim = e.j;
+                                }
+                            }
+                            const sudahTampil = basiDikirim !== null;
+                            // pembacaan identik yang sedang berjalan digabung menjadi satu panggilan server
+                            if (pakaiCache && SRV_CACHE.jalan.has(kunci)) {
+                                SRV_CACHE.jalan.get(kunci).push({ ok: success, gagal: failure, basi: basiDikirim });
+                                return;
+                            }
+                            const penunggu = [{ ok: success, gagal: failure, basi: basiDikirim, utama: true }];
+                            if (pakaiCache) SRV_CACHE.jalan.set(kunci, penunggu);
+                            SRV_BAR.mulai();
+                            const selesaiSemua = function() { SRV_BAR.selesai(); if (pakaiCache) SRV_CACHE.jalan.delete(kunci); };
+                            const jalankan = function(sisa) {
+                                const onOk = function(data) {
+                                    selesaiSemua();
+                                    if (pakaiCache) SRV_CACHE.simpan(kunci, data);
+                                    const js = pakaiCache ? JSON.stringify(data === undefined ? null : data) : null;
+                                    penunggu.forEach(function(p) {
+                                        if (!p.ok) return;
+                                        if (p.basi !== null && p.basi === js) return;      // sama dengan yang sudah tampil: tidak perlu menggambar ulang
+                                        try { p.ok(data); } catch (x) { console.error(x); }
+                                    });
+                                };
+                                const onGagal = function(err) {
+                                    const m = String((err && err.message) || err || '');
+                                    if (bolehUlang && sisa > 0 && /DEADLINE_EXCEEDED|Exceeded maximum execution time|storage|timed out|NetworkError|HTTP -1|Failed to fetch/i.test(m)) {
+                                        setTimeout(function() { jalankan(sisa - 1); }, sisa >= 2 ? 1500 : 3500);
+                                        return;
+                                    }
+                                    selesaiSemua();
+                                    penunggu.forEach(function(p) {
+                                        if (p.basi !== null) { console.warn('Pembaruan di latar belakang gagal; data tersimpan tetap ditampilkan:', m); return; }
+                                        (p.gagal || defaultServerFailure)(err);
+                                    });
+                                };
+                                return panggilServer(prop, callArgs, onOk, onGagal);
+                            };
+                            return jalankan(2);
+                        };
+                    }
+                });
+            }
+            const dasar = wrap(null, null, null);
+            return dasar;
+        })();
+
+        // ══════════════════════════════════════
+        // STATE GLOBAL & PAGINATION
+        // ══════════════════════════════════════
+        let chartMetode = null,
+            chartStatus = null,
+            chartBulan = null,
+            autoRefreshTimer = null;
+        
+        const STP_TUGAS_OPTIONS = [
+              "Ketua", "Wakil Ketua", "Sekretaris", "Bendahara", "Penasehat",
+              "Pengarah", "Penanggungjawab", "Sie IT", "Sie Konsumsi","Moderator", "Master of Ceremony",
+              "Sie Perlengkapan", "Sie Dokumentasi", "Sie Acara", "Sie Pelatih Pasien Standar", "KOC","Admin", "Koordinator Lokasi"
+];
+        let currentUser = {};
+        const isAdminRole = r => r === 'Admin' || r === 'Superadmin';
+        // Superadmin, atau Admin selama belum ada Superadmin aktif (ditentukan server saat login)
+        const isSuperUser = () => !!currentUser && (currentUser.role === 'Superadmin' || (currentUser.role === 'Admin' && !!currentUser.bisaSuper));
+
+        // Di _raw
+        let _rawStp = [];
+
+        // ============================================================
+        // AUTO LOGOUT KARENA TIDAK ADA AKTIVITAS
+        // ============================================================
+        let idleTimer;
+        let _idleInit = false;
+        let _idleLast = 0;
+        const IDLE_MINUTES = 10;                          // ubah di sini; teks peringatan ikut berubah
+        const IDLE_TIMEOUT = IDLE_MINUTES * 60 * 1000;
+
+        function resetIdleTimer() {
+            const appContainer = document.getElementById('app-container');
+            if (!appContainer || appContainer.style.display === 'none') return;   // belum login: abaikan
+            const now = Date.now();
+            if (now - _idleLast < 1000) return;                                    // throttle: maks 1x per detik
+            _idleLast = now;
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(function() {
+                const app = document.getElementById('app-container');
+                if (app && app.style.display !== 'none') {
+                    Swal.fire({
+                        title: '⏰ Sesi Akan Berakhir',
+                        text: 'Anda tidak aktif selama ' + IDLE_MINUTES + ' menit. Aplikasi akan logout otomatis dalam 3 detik...',
+                        icon: 'warning',
+                        timer: 3000,
+                        timerProgressBar: true,
+                        showConfirmButton: false,
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        didOpen: () => { Swal.showLoading(); }
+                    }).then(() => { forceLogout(); });
+                }
+            }, IDLE_TIMEOUT);
+        }
+
+        function initIdleTimer() {
+            if (!_idleInit) {                                                      // pasang listener hanya sekali
+                ['click', 'mousemove', 'keydown', 'scroll', 'touchstart'].forEach(ev => document.addEventListener(ev, resetIdleTimer, { passive: true }));
+                _idleInit = true;
+            }
+            _idleLast = 0;
+            resetIdleTimer();
+        }
+
+        function forceLogout() {
+            clearTimeout(idleTimer);
+            clearInterval(autoRefreshTimer);
+
+            // hapus sesi di server (token masih ada di currentUser saat baris ini dipanggil)
+            try { if (currentUser && currentUser.token) srv.withFailureHandler(function() {}).logoutSession(); } catch (e) {}
+            currentUser = {};
+            try { SRV_CACHE.kosongkan(); } catch (e) {}
+            sessionStorage.removeItem('simrapat_user');
+
+            document.getElementById('formLogin').reset();
+            document.getElementById('btn-login-submit').innerHTML = 'MASUK';
+            document.getElementById('btn-login-submit').disabled = false;
+
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('login-container').style.cssText = 'display:flex;opacity:1;';
+        }
+
+        let chartSTStatus = null;
+        let chartSTBulan = null;
+
+        // Pagination state per tabel
+        const _pages = {
+            dash: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            inp: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            gen: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            kal: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            ntl: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            pgw: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            pjb: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            usr: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            sti: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            stg: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            stm: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            // Di dalam _pages
+            dash_st: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            // Di _pages
+            stp: {
+                data: [],
+                cur: 1,
+                per: 10
+            },
+            kp: {
+                data: [],
+                cur: 1,
+                per: 10
+            }
+        };
+        let _rawDash = [],
+            _rawInp = [],
+            _rawGen = [],
+            _rawKal = [],
+            _rawNtl = [],
+            _rawPgw = [],
+            _rawPjb = [],
+            _rawUsr = [],
+            _rawSti = [],
+            _rawStg = [],
+            _rawStm = [];
+        let _rawStDash = [];
+        let _daftarPegawai = [],
+            _daftarPejabat = [];
+        let _pesertaDropdownReady = false; // flag: dropdown peserta sudah terisi
+        let _pendingEditPeserta = null; // simpan email peserta yang pending di-set
+
+        // ══════════════════════════════════════
+        // PAGINATION ENGINE
+        // ══════════════════════════════════════
+        function setData(key, data) {
+            _pages[key].data = data;
+            _pages[key].cur = 1;
+        }
+
+
+        // ══════════ KONFIRMASI SERAGAM (generate & hapus) ══════════
+        const KH_FORMAT = { pdf: 'PDF', docs: 'Word (Docs)', both: 'PDF dan Word' };
+        // o: { jenis, judul, format:'pdf'|'docs'|'both', rincian:[[label, nilai],...], catatan:[html,...], ulang:bool }
+        // mengembalikan Promise<boolean>
+        function konfirmasiGenerate(o) {
+            const baris = [['Dokumen', o.judul || '-'], ['Format', KH_FORMAT[o.format] || o.format || '-']].concat(o.rincian || [])
+                .filter(function (b) { return b[1] !== undefined && b[1] !== null && String(b[1]) !== ''; })
+                .map(function (b) { return '<tr><td class="kg-l">' + esc(b[0]) + '</td><td class="kg-v">' + esc(b[1]) + '</td></tr>'; }).join('');
+            const cat = (o.catatan || []).map(function (c) { return '<div class="kg-cat">' + c + '</div>'; }).join('');
+            const ulang = o.ulang ? '<div class="kg-cat kg-ulang"><i class="bi bi-exclamation-triangle-fill me-1"></i>Berkas jenis ini sudah pernah dibuat. Menekan "Ya" akan <b>membuat ulang</b> berkas.</div>' : '';
+            return Swal.fire({
+                title: (o.ulang ? 'Buat ulang ' : 'Generate ') + esc(o.jenis || 'dokumen') + '?',
+                icon: o.ulang ? 'warning' : 'question',
+                html: '<table class="kg-tbl">' + baris + '</table>' + ulang + cat,
+                showCancelButton: true, confirmButtonText: o.ulang ? 'Ya, buat ulang' : 'Ya, generate', cancelButtonText: 'Batal'
+            }).then(function (x) { return !!x.isConfirmed; });
+        }
+        // nama data dari daftar yang sedang dimuat (untuk ditampilkan di dialog)
+        function khNama(key, id, nama, idf) {
+            try { const r = (_pages[key].data || []).find(function (x) { return String(x[idf || 'id']) === String(id); }); return (r && r[nama]) ? String(r[nama]) : ''; } catch (e) { return ''; }
+        }
+        // o: { jenis, nama, dampak, ketik } ; hasil: objek Swal ({isConfirmed}) agar .then(r => r.isConfirmed) tetap berlaku
+        function konfirmasiHapus(o) {
+            const cfg = {
+                title: 'Hapus ' + esc(o.jenis || 'data') + '?',
+                icon: 'warning',
+                html: (o.nama ? '<div class="kh-nama">' + esc(o.nama) + '</div>' : '') +
+                    '<div class="kh-info">' + (o.dampak ? esc(o.dampak) + '<br>' : '') + '<b>Tindakan ini tidak dapat dibatalkan.</b></div>',
+                showCancelButton: true, confirmButtonColor: '#e53e3e', confirmButtonText: '<i class="bi bi-trash me-1"></i>Ya, hapus',
+                cancelButtonText: 'Batal', focusCancel: true
+            };
+            if (o.ketik) {
+                cfg.input = 'text'; cfg.inputPlaceholder = 'Ketik ' + o.ketik + ' untuk melanjutkan'; cfg.inputAttributes = { autocomplete: 'off' };
+                cfg.inputValidator = function (v) { if (String(v || '').trim().toUpperCase() !== o.ketik) return 'Ketik ' + o.ketik + ' (huruf besar) untuk mengonfirmasi.'; };
+            }
+            return Swal.fire(cfg);
+        }
+
+        function changePerPage(key) {
+            _pages[key].per = parseInt(document.getElementById(key + '_per_page').value);
+            _pages[key].cur = 1;
+            try {
+                const o = JSON.parse(localStorage.getItem('simrapat_perpage') || '{}') || {};
+                o[key] = _pages[key].per;
+                localStorage.setItem('simrapat_perpage', JSON.stringify(o));
+            } catch (e) {}
+            renderPage(key);
+        }
+        // pulihkan pilihan "per halaman" terakhir pengguna untuk tiap tabel
+        function ingatPerHalaman() {
+            let o = {};
+            try { o = JSON.parse(localStorage.getItem('simrapat_perpage') || '{}') || {}; } catch (e) {}
+            Object.keys(_pages).forEach(function (key) {
+                const n = parseInt(o[key]), el = document.getElementById(key + '_per_page');
+                if (!el || !n) return;
+                if (!Array.prototype.some.call(el.options, function (op) { return parseInt(op.value) === n; })) return;
+                _pages[key].per = n; el.value = String(n);
+            });
+        }
+        document.addEventListener('DOMContentLoaded', ingatPerHalaman);
+        if (document.readyState !== 'loading') ingatPerHalaman();
+
+        function goPage(key, n) {
+            _pages[key].cur = n;
+            renderPage(key);
+        }
+
+        function buildPaginationUI(key, total) {
+            const s = _pages[key];
+            const totalPages = Math.ceil(total / s.per) || 1;
+            const start = (s.cur - 1) * s.per + 1,
+                end = Math.min(s.cur * s.per, total);
+            const infoEl = document.getElementById(key + '_page_info');
+            if (infoEl) infoEl.textContent = total === 0 ? 'Tidak ada data' : 'Menampilkan ' + start + '–' + end + ' dari ' + total + ' data';
+            const btnsEl = document.getElementById(key + '_page_btns');
+            if (!btnsEl) return;
+            let html = '<button class="page-btn" onclick="goPage(\'' + key + '\',' + (s.cur - 1) + ')" ' + (s.cur <= 1 ? 'disabled' : '') + '>‹</button>';
+            let from = Math.max(1, s.cur - 2),
+                to = Math.min(totalPages, s.cur + 2);
+            if (from > 1) html += '<button class="page-btn" onclick="goPage(\'' + key + '\',1)">1</button>' + (from > 2 ? '<span style="padding:0 4px;color:#a0aec0;">…</span>' : '');
+            for (let i = from; i <= to; i++) html += '<button class="page-btn' + (i === s.cur ? ' active' : '') + '" onclick="goPage(\'' + key + '\',' + i + ')">' + i + '</button>';
+            if (to < totalPages) html += (to < totalPages - 1 ? '<span style="padding:0 4px;color:#a0aec0;">…</span>' : '') + '<button class="page-btn" onclick="goPage(\'' + key + '\',' + totalPages + ')">' + totalPages + '</button>';
+            html += '<button class="page-btn" onclick="goPage(\'' + key + '\',' + (s.cur + 1) + ')" ' + (s.cur >= totalPages ? 'disabled' : '') + '>›</button>';
+            btnsEl.innerHTML = html;
+        }
+
+        // ══════════════════════════════════════
+        // POPULATE YEAR FILTER DROPDOWN
+        // ══════════════════════════════════════
+        function populateYearFilters() {
+            const years = new Set();
+            const parseYear = s => {
+                if (!s || s === '-') return;
+                const d = new Date(s);
+                if (!isNaN(d)) years.add(d.getFullYear());
+            };
+            _rawDash.forEach(r => parseYear(r.rawWaktu || r.waktu));
+            _rawInp.forEach(r => parseYear(r.rawTanggal || r.waktu));
+            const sorted = [...years].sort((a, b) => b - a);
+            ['dash_filter_tahun', 'inp_filter_tahun'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const cur = el.value;
+                while (el.options.length > 1) el.remove(1);
+                sorted.forEach(y => el.add(new Option(y, y)));
+                if (cur) el.value = cur;
+            });
+        }
+
+        function getFilteredData(key) {
+            switch (key) {
+                case 'dash':
+                    return filterDash();
+                case 'inp':
+                    return filterInp();
+                case 'gen':
+                    return filterGen();
+                case 'kal':
+                    return filterKal();
+                case 'ntl':
+                    return filterNtl();
+                case 'pgw':
+                    return filterPgw();
+                case 'pjb':
+                    return filterPjb();
+                case 'usr':
+                    return filterUsr();
+                case 'sti':
+                    return filterSti();
+                case 'stg':
+                    return filterStg();
+                case 'stm':
+                    return filterStm();
+                    // Di dalam getFilteredData
+                case 'dash_st':
+                    return filterDashST();
+                case 'stp':
+                    return filterStp();
+                case 'kp':
+                    return filterKp();
+
+                default:
+                    return (window.PG_FILTER && window.PG_FILTER[key]) ? window.PG_FILTER[key]() : [];
+            }
+        }
+
+        function getPageSlice(key, filtered) {
+            const s = _pages[key];
+            return filtered.slice((s.cur - 1) * s.per, s.cur * s.per);
+        }
+
+        function renderPage(key) {
+            const filtered = getFilteredData(key);
+            const _tp = Math.max(1, Math.ceil(filtered.length / _pages[key].per));
+            if (_pages[key].cur > _tp) _pages[key].cur = _tp;   // halaman tidak boleh melebihi jumlah halaman setelah filter
+            const slice = getPageSlice(key, filtered);
+            buildPaginationUI(key, filtered.length);
+            switch (key) {
+                case 'dash':
+                    renderTabelDashboard(slice);
+                    break;
+                case 'inp':
+                    renderTabelInput(slice);
+                    break;
+                case 'gen':
+                    renderTabelGenerate(slice);
+                    break;
+                case 'kal':
+                    renderTabelKalender(slice);
+                    break;
+                case 'ntl':
+                    renderTabelNotulen(slice);
+                    break;
+                case 'pgw':
+                    renderTabelPegawai(slice);
+                    break;
+                case 'pjb':
+                    renderTabelPejabat(slice);
+                    break;
+                case 'usr':
+                    renderTabelUser(slice);
+                    break;
+                case 'sti':
+                    renderTabelStInput(slice);
+                    break;
+                case 'stg':
+                    renderTabelStGenerate(slice);
+                    break;
+                case 'stm':
+                    renderTabelStMonitoring(slice);
+                    break;
+                case 'dash_st':
+                    renderTabelDashST(slice);
+                    break;
+                case 'stp':
+                    renderTabelStp(slice);
+                    break;
+                case 'kp':
+                    renderTabelKp(slice);
+                    break;
+                default:
+                    if (window.PG_RENDER && window.PG_RENDER[key]) window.PG_RENDER[key](slice);
+            }
+        }
+
+        // ══════════════════════════════════════
+        // FILTER FUNCTIONS
+        // ══════════════════════════════════════
+        function filterDash() {
+            const q = (document.getElementById('dash_search') || {}).value?.toLowerCase() || '';
+            const fSt = (document.getElementById('dash_filter_status') || {}).value?.toLowerCase() || '';
+            const fTp = (document.getElementById('dash_filter_tipe') || {}).value?.toLowerCase() || '';
+            const fBln = parseInt((document.getElementById('dash_filter_bulan') || {}).value || '0') || 0;
+            const fThn = (document.getElementById('dash_filter_tahun') || {}).value || '';
+            return _rawDash.filter(d => {
+                if (q && !d.nama.toLowerCase().includes(q) && !d.id.toLowerCase().includes(q)) return false;
+                if (fSt && d.status.toLowerCase() !== fSt) return false;
+                if (fTp && d.tipe.toLowerCase() !== fTp) return false;
+                if (fBln || fThn) {
+                    const dt = new Date(d.rawWaktu || d.waktu);
+                    if (!isNaN(dt)) {
+                        if (fBln && (dt.getMonth() + 1) !== fBln) return false;
+                        if (fThn && dt.getFullYear().toString() !== fThn) return false;
+                    }
+                }
+                return true;
+            });
+        }
+
+        function filterInp() {
+            const q = (document.getElementById('inp_search') || {}).value?.toLowerCase() || '';
+            const fSt = (document.getElementById('inp_filter_status') || {}).value?.toLowerCase() || '';
+            const fTp = (document.getElementById('inp_filter_tipe') || {}).value?.toLowerCase() || '';
+            const fBln = parseInt((document.getElementById('inp_filter_bulan') || {}).value || '0') || 0;
+            const fThn = (document.getElementById('inp_filter_tahun') || {}).value || '';
+            return _rawInp.filter(d => {
+                if (q && !d.nama.toLowerCase().includes(q) && !d.id.toLowerCase().includes(q)) return false;
+                if (fSt && d.statusRapat.toLowerCase() !== fSt) return false;
+                if (fTp && d.tipe.toLowerCase() !== fTp) return false;
+                if (fBln || fThn) {
+                    const dt = new Date(d.rawTanggal || d.waktu);
+                    if (!isNaN(dt)) {
+                        if (fBln && (dt.getMonth() + 1) !== fBln) return false;
+                        if (fThn && dt.getFullYear().toString() !== fThn) return false;
+                    }
+                }
+                return true;
+            });
+        }
+
+        function filterGen() {
+            const q = (document.getElementById('gen_search') || {}).value?.toLowerCase() || '';
+            const fB = (document.getElementById('gen_filter_berkas') || {}).value || '';
+            const fE = (document.getElementById('gen_filter_email') || {}).value || '';
+            return _rawGen.filter(d => {
+                const nm = !q || d.nama.toLowerCase().includes(q) || d.id.toLowerCase().includes(q);
+                const bk = !fB || (fB === 'generated' ? (d.url_lengkap || d.url_hadir) : (!d.url_lengkap && !d.url_hadir));
+                const em = !fE || (fE === 'terkirim' ? (d.statusEmail && d.statusEmail !== 'Belum Dikirim') : (d.statusEmail === 'Belum Dikirim' || !d.statusEmail));
+                return nm && bk && em;
+            });
+        }
+
+        function filterKal() {
+            const q = (document.getElementById('kal_search') || {}).value?.toLowerCase() || '';
+            const fS = (document.getElementById('kal_filter_status') || {}).value?.toLowerCase() || '';
+            return _rawKal.filter(d => {
+                const nm = !q || d.nama.toLowerCase().includes(q) || d.id.toLowerCase().includes(q);
+                const sp = d.statusPengingat;
+                const st = !fS || (fS === 'terkirim' && sp === 'Terkirim') || (fS === 'belum' && sp !== 'Terkirim' && !sp.startsWith('Gagal')) || (fS === 'gagal' && sp.startsWith('Gagal'));
+                return nm && st;
+            });
+        }
+
+        function filterNtl() {
+            const q = (document.getElementById('ntl_search') || {}).value?.toLowerCase() || '';
+            return _rawNtl.filter(d => {
+                if (!q) return true;
+                const search = q.toLowerCase();
+                return d.judulRapat.toLowerCase().includes(search) ||
+                    d.idRapat.toLowerCase().includes(search) ||
+                    d.idNotulen.toLowerCase().includes(search) ||
+                    (d.keyword && d.keyword.toLowerCase().includes(search));
+            });
+        }
+
+        function filterPgw() {
+            const q = (document.getElementById('pgw_search') || {}).value?.toLowerCase() || '';
+            return _rawPgw.filter(d => !q || d.nama.toLowerCase().includes(q) || d.email.toLowerCase().includes(q) || d.keterangan.toLowerCase().includes(q));
+        }
+
+        function filterPjb() {
+            const q = (document.getElementById('pjb_search') || {}).value?.toLowerCase() || '';
+            return _rawPjb.filter(d => !q || d.nama.toLowerCase().includes(q) || d.jabatan.toLowerCase().includes(q));
+        }
+
+        function filterUsr() {
+            const q = (document.getElementById('usr_search') || {}).value?.toLowerCase() || '';
+            return _rawUsr.filter(d => !q || d.email.toLowerCase().includes(q) || d.nama.toLowerCase().includes(q));
+        }
+        // Contoh perbaikan untuk filterSti, lakukan hal serupa untuk stg dan stm
+        function filterSti() {
+            const q = (document.getElementById('sti_search') || {}).value?.toLowerCase() || '';
+            const fSt = (document.getElementById('sti_filter_status') || {}).value?.toLowerCase() || '';
+            const fBln = parseInt((document.getElementById('sti_filter_bulan') || {}).value || '0') || 0;
+            const fThn = (document.getElementById('sti_filter_tahun') || {}).value || '';
+
+            return _rawSti.filter(d => {
+                if (q && !d.judul.toLowerCase().includes(q) && !d.id.toLowerCase().includes(q) && !(d.nomor || '').toLowerCase().includes(q)) return false;
+                if (fSt && (d.statusPenugasan || '').toLowerCase() !== fSt) return false;
+                if (fBln || fThn) {
+                    const dt = new Date(d.tglMulai);
+                    if (!isNaN(dt)) {
+                        if (fBln && (dt.getMonth() + 1) !== fBln) return false;
+                        if (fThn && dt.getFullYear().toString() !== fThn) return false;
+                    }
+                }
+                return true;
+            });
+        }
+        function filterStg() {
+            const q = (document.getElementById('stg_search') || {}).value?.toLowerCase() || '';
+            const fGen = (document.getElementById('stg_filter_gen') || {}).value || '';
+            const fBln = parseInt((document.getElementById('stg_filter_bulan') || {}).value || '0') || 0;
+            const fThn = (document.getElementById('stg_filter_tahun') || {}).value || '';
+
+            return _rawStg.filter(d => {
+                if (q && !d.judul.toLowerCase().includes(q) && !d.id.toLowerCase().includes(q) && !(d.nomor || '').toLowerCase().includes(q)) return false;
+                const sudah = !!(d.urlDocs || d.urlPdf);
+                if (fGen === 'generated' && !sudah) return false;
+                if (fGen === 'belum' && sudah) return false;
+                if (fBln || fThn) {
+                    const dt = new Date(d.tglMulai);
+                    if (!isNaN(dt)) {
+                        if (fBln && (dt.getMonth() + 1) !== fBln) return false;
+                        if (fThn && dt.getFullYear().toString() !== fThn) return false;
+                    }
+                }
+                return true;
+            });
+        }
+        function filterStm() {
+            const q = (document.getElementById('stm_search') || {}).value?.toLowerCase() || '';
+            const fEm = (document.getElementById('stm_filter_email') || {}).value || '';
+            const fRm = (document.getElementById('stm_filter_reminder') || {}).value || '';
+            const fBln = parseInt((document.getElementById('stm_filter_bulan') || {}).value || '0') || 0;
+            const fThn = (document.getElementById('stm_filter_tahun') || {}).value || '';
+
+            return _rawStm.filter(d => {
+                if (q && !d.judul.toLowerCase().includes(q) && !d.id.toLowerCase().includes(q) && !(d.nomor || '').toLowerCase().includes(q)) return false;
+                const emailOk = !!(d.statusEmail && d.statusEmail !== 'Belum Dikirim');
+                const remOk = !!(d.statusReminder && d.statusReminder !== 'Belum');
+                if (fEm === 'terkirim' && !emailOk) return false;
+                if (fEm === 'belum' && emailOk) return false;
+                if (fRm === 'terkirim' && !remOk) return false;
+                if (fRm === 'belum' && remOk) return false;
+                if (fBln || fThn) {
+                    const dt = new Date(d.tglMulai);
+                    if (!isNaN(dt)) {
+                        if (fBln && (dt.getMonth() + 1) !== fBln) return false;
+                        if (fThn && dt.getFullYear().toString() !== fThn) return false;
+                    }
+                }
+                return true;
+            });
+        }
+
+</script>

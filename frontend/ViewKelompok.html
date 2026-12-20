@@ -1,0 +1,61 @@
+                <!-- ══════════════ KELOMPOK PESERTA ══════════════ -->
+                <div id="menu-kelompok" class="app-section">
+                    <div class="mb-3">
+                        <div class="page-title"><i class="bi bi-people-fill text-primary me-2"></i>Kelompok Peserta</div>
+                        <div class="page-sub">Simpan daftar peserta yang sering sama, lalu pakai lewat tombol "Kelompok" di form Rapat, Surat Tugas, dan Surat Tugas Panitia. Kelompok hanya menyalin anggota ke form; mengubahnya tidak mengubah rapat atau surat yang sudah dibuat.</div>
+                    </div>
+
+                    <div class="custom-card p-4 mb-3">
+                        <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-plus-circle text-success me-1"></i><span id="kp_form_judul">Tambah Kelompok</span></h6>
+                        <form id="formKelompok" onsubmit="kpSimpan(event)" autocomplete="off">
+                            <input type="hidden" id="kp_edit" value="">
+                            <div class="row g-3">
+                                <div class="col-md-5"><label class="form-label">Nama Kelompok</label><input type="text" id="kp_nama" class="form-control" maxlength="60" required placeholder="mis. Pimpinan Fakultas"></div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Jenis</label>
+                                    <select id="kp_jenis" class="form-select">
+                                        <option value="Pribadi">Pribadi (hanya saya)</option>
+                                        <option value="Bersama" id="kp_opt_bersama">Bersama (semua user)</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-2"><label class="form-label">Status</label><select id="kp_status" class="form-select"><option value="Aktif">Aktif</option><option value="Nonaktif">Nonaktif</option></select></div>
+                                <div class="col-12 col-md-8"><label class="form-label">Keterangan <small class="text-muted fw-normal">(opsional)</small></label><input type="text" id="kp_ket" class="form-control" maxlength="200"></div>
+                                <div class="col-12">
+                                    <label class="form-label">Anggota <span id="kp_counter" class="badge bg-secondary ms-1">0 dipilih</span></label>
+                                    <select id="kp_anggota" class="form-control" multiple="multiple" style="width:100%;"></select>
+                                    <div id="kp_peringatan" class="text-warning mt-1" style="font-size:.76rem;"></div>
+                                </div>
+                                <div class="col-12 d-flex gap-2">
+                                    <button type="submit" id="kp_btn" class="btn btn-gradient"><i class="bi bi-save me-1"></i>Simpan Kelompok</button>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="kpReset()">Kosongkan</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <input type="text" id="kp_cari" class="form-control form-control-sm" placeholder="🔍 Cari nama / keterangan..." style="width:230px;" oninput="renderPage('kp')">
+                        <select id="kp_f_jenis" class="form-select form-select-sm" style="width:130px;" onchange="renderPage('kp')"><option value="">Semua Jenis</option><option value="Pribadi">Pribadi</option><option value="Bersama">Bersama</option></select>
+                        <select id="kp_f_status" class="form-select form-select-sm" style="width:130px;" onchange="renderPage('kp')"><option value="">Semua Status</option><option value="Aktif">Aktif</option><option value="Nonaktif">Nonaktif</option></select>
+                    </div>
+                    <div class="custom-card p-0"><div class="table-wrap">
+                        <table class="simrapat-table" style="min-width:760px;">
+                            <thead><tr>
+                                <th style="text-align:center;">Nama Kelompok</th><th style="width:110px;text-align:center;">Jenis</th><th style="width:90px;text-align:center;">Anggota</th>
+                                <th style="width:100px;text-align:center;">Status</th><th style="width:150px;text-align:center;">Aksi</th>
+                            </tr></thead>
+                            <tbody id="kp-tbody"><tr><td colspan="5" class="text-center text-muted py-4">Memuat...</td></tr></tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-bar px-3">
+                        <div class="d-flex align-items-center gap-2"><span class="page-info" id="kp_page_info"></span></div>
+                        <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="kp_per_page" onchange="changePerPage('kp')">
+                                <option value="10">10/hal</option>
+                                <option value="20">20/hal</option>
+                                <option value="50">50/hal</option>
+                                <option value="100">100/hal</option>
+                            </select>
+                            <div class="page-btns" id="kp_page_btns"></div>
+                        </div>
+                    </div></div>
+                </div>

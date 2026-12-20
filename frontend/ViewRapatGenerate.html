@@ -1,0 +1,55 @@
+                <div id="menu-generate-berkas" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-file-earmark-pdf text-danger me-2"></i>Generate Berkas Dokumen</div>
+                            <div class="page-sub">Buat dan kirim berkas rapat ke email peserta.</div>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="loadTabelGenerateBerkas()"><i class="bi bi-arrow-clockwise me-1"></i>Segarkan</button>
+                    </div>
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <input type="text" id="gen_search" class="form-control form-control-sm" placeholder="🔍 Cari nama agenda..." style="width:210px;" oninput="renderPage('gen')">
+                        <select id="gen_filter_berkas" class="form-select form-select-sm" style="width:155px;" onchange="renderPage('gen')">
+                            <option value="">Semua Status Berkas</option>
+                            <option value="generated">Sudah Digenerate</option>
+                            <option value="belum">Belum Digenerate</option>
+                        </select>
+                        <select id="gen_filter_email" class="form-select form-select-sm" style="width:155px;" onchange="renderPage('gen')">
+                            <option value="">Semua Status Email</option>
+                            <option value="terkirim">Email Terkirim</option>
+                            <option value="belum">Belum Dikirim</option>
+                        </select>
+                    </div>
+                    <div class="custom-card p-0">
+                        <div class="table-wrap">
+                            <table class="simrapat-table" style="min-width:880px;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:110px;text-align:center;">ID Rapat</th>
+                                        <th style="width:200px;text-align:center;">Nama Agenda & Info</th>
+                                        <th style="width:200px;text-align:center;">Email Tujuan</th>
+                                        <th style="width:150px;text-align:center;">Jenis Berkas</th>
+                                        <th style="width:170px;text-align:center;">Aksi</th>
+                                        <th style="width:190px;text-align:center;">Status Berkas & Email</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-generate-dokumen">
+                                    <tr>
+                                        <td colspan="6" class="text-center text-muted py-4">Memuat data...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="pagination-bar px-3">
+                            <div class="d-flex align-items-center gap-2"><span class="page-info" id="gen_page_info"></span></div>
+                            <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="gen_per_page" onchange="changePerPage('gen')">
+                                    <option value="10">10/hal</option>
+                                    <option value="20">20/hal</option>
+                                    <option value="50">50/hal</option>
+                                    <option value="100">100/hal</option>
+                                </select>
+                                <div class="page-btns" id="gen_page_btns"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+

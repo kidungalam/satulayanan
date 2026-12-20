@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id" data-t="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SIMRAPAT</title>
+<meta name="description" content="Sistem manajemen rapat, surat tugas, nomor surat, dan layanan administrasi terpadu.">
+<meta name="theme-color" content="#0a56c4">
+<meta property="og:type" content="website"><meta property="og:title" content="SIMRAPAT"><meta property="og:description" content="Sistem manajemen rapat, surat tugas, nomor surat, dan layanan administrasi terpadu.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230a56c4'/%3E%3Ccircle cx='30' cy='34' r='11' fill='%23fff'/%3E%3Cellipse cx='32' cy='32' rx='24' ry='8' fill='none' stroke='%2314b8a6' stroke-width='4' transform='rotate(-20 32 32)'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<script>/*@BOOT*/</script>
+<style>/*@CSS*/</style>
+</head>
+<body>
+<a class="sr" href="#fitur">Lewati ke konten</a>
+<header class="nav" id="nav"><div class="wrap">
+  <a class="brand" href="#top" aria-label="Beranda"><span class="logo" id="logo"></span><span id="bn">SIMRAPAT</span></a>
+  <nav class="menu" id="menu" aria-label="Menu utama"><a href="#fitur">Fitur</a><a href="#tampilan">Tampilan</a><a href="#cara">Cara Kerja</a><a href="#faq">FAQ</a><a href="#kontak">Kontak</a></nav>
+  <div class="nav-cta">
+    <button class="tg" id="tg" type="button" aria-label="Ganti tema terang/gelap"><svg class="sn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="mn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <a class="btn btn-g btn-sm hide-s js-daftar" href="app/#daftar" id="nDaftar">Buat Akun</a>
+    <a class="btn btn-p btn-sm js-masuk" href="app/" id="nMasuk">Masuk</a>
+    <button class="burger" id="burger" type="button" aria-label="Buka menu" aria-expanded="false"><i></i></button>
+  </div>
+</div></header>
+
+<main id="top">
+<section class="hero"><div class="wrap grid">
+  <div>
+    <span class="badge rv"><i></i><span id="hBadge"></span></span>
+    <h1 class="rv" style="--d:.06s" id="hJudul"></h1>
+    <p class="lead rv" style="--d:.12s" id="hSub"></p>
+    <div class="cta rv" style="--d:.18s">
+      <a class="btn btn-p js-masuk" href="app/"><span id="cMasuk">Masuk</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn btn-g js-daftar" href="app/#daftar" id="cDaftar">Buat Akun</a>
+    </div>
+    <div class="trust rv" style="--d:.24s">
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Berkas otomatis</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Pengingat email</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Aman &amp; terauditabel</span>
+    </div>
+  </div>
+  <div class="stage rv" style="--d:.1s" aria-hidden="true">
+    <div class="blob"></div><div class="blob b2"></div>
+    <div class="chip c1"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><span>Surat terbit<small>Nomor otomatis</small></span></div>
+    <div class="chip c2"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span><span>Rapat besok 09.00<small>Pengingat terkirim</small></span></div>
+    <div class="chip c3"><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><span>Notulen siap<small>PDF &amp; Docs</small></span></div>
+    <div class="win" id="win">
+      <div class="wbar"><i></i><i></i><i></i><span class="mUrl">simrapat</span></div>
+      <div class="m"><div class="sb"><b class="mBn">SIMRAPAT</b><div class="on">Dashboard</div><div>Input Rapat</div><div>Surat Tugas</div><div>Nomor Surat</div><div>Layanan Surat</div><div>Ruang &amp; Aset</div></div>
+        <div class="mn2"><h6>Ringkasan minggu ini</h6>
+          <div class="stat"><div><b>12</b><span>Rapat</span></div><div><b>8</b><span>Surat tugas</span></div><div><b>5</b><span>Layanan</span></div></div>
+          <div class="bars"><i style="height:45%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:90%"></i><i style="height:62%"></i><i style="height:78%"></i><i style="height:50%"></i></div>
+          <div class="rows"><div><span>Rapat Koordinasi Kurikulum</span><span class="tag tg2">Besok</span></div><div><span>Surat Tugas Workshop</span><span class="tag tg1">Terbit</span></div><div><span>Peminjaman Ruang Seminar</span><span class="tag tg3">Menunggu</span></div></div>
+        </div></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="fitur"><div class="wrap">
+  <div class="sh rv"><span class="kk">Fitur</span><h2 id="fJudul"></h2><p id="fSub"></p></div>
+  <div class="cards" id="fitur-grid"></div>
+</div></section>
+
+<section id="tampilan" class="alt"><div class="wrap">
+  <div class="sh rv"><span class="kk">Tampilan</span><h2>Sederhana dipakai, lengkap isinya</h2><p>Ilustrasi tampilan aplikasi (data contoh fiktif).</p></div>
+  <div class="tabs rv" role="tablist" id="tabs">
+    <button class="tab on" role="tab" data-i="0">Dashboard</button><button class="tab" role="tab" data-i="1">Input Rapat</button><button class="tab" role="tab" data-i="2">Layanan Surat</button>
+  </div>
+  <div class="show rv"><div class="win">
+    <div class="wbar"><i></i><i></i><i></i><span class="mUrl">simrapat</span></div>
+    <div class="scr on" data-i="0"><div class="m"><div class="sb"><b class="mBn">SIMRAPAT</b><div class="on">Dashboard</div><div>Input Rapat</div><div>Surat Tugas</div><div>Nomor Surat</div><div>Layanan Surat</div><div>Kalender</div><div>Pengaturan</div></div>
+      <div class="mn2"><h6>Selamat datang kembali</h6><div class="stat"><div><b>128</b><span>Rapat tahun ini</span></div><div><b>74</b><span>Surat tugas</span></div><div><b>39</b><span>Layanan selesai</span></div></div>
+      <div class="bars" style="height:80px"><i style="height:40%"></i><i style="height:62%"></i><i style="height:50%"></i><i style="height:78%"></i><i style="height:66%"></i><i style="height:92%"></i><i style="height:58%"></i><i style="height:74%"></i><i style="height:48%"></i><i style="height:84%"></i></div>
+      <div class="rows"><div><span>Rapat Evaluasi Semester</span><span class="tag tg2">Hari ini</span></div><div><span>Surat Tugas Panitia Seminar</span><span class="tag tg1">Terbit</span></div><div><span>Surat Keterangan Aktif</span><span class="tag tg3">Diproses</span></div></div></div></div></div>
+    <div class="scr" data-i="1"><div class="m"><div class="sb"><b class="mBn">SIMRAPAT</b><div>Dashboard</div><div class="on">Input Rapat</div><div>Surat Tugas</div><div>Nomor Surat</div><div>Layanan Surat</div><div>Kalender</div><div>Pengaturan</div></div>
+      <div class="mn2"><h6>Input agenda rapat</h6><div class="fld"><label>Nama rapat</label><div>Rapat Koordinasi Kurikulum</div></div><div class="two"><div class="fld"><label>Tanggal &amp; jam</label><div>Sel, 12 Jan 2027 · 09.00 WIB</div></div><div class="fld"><label>Lokasi</label><div>Ruang Rapat Lt. 2</div></div></div>
+      <div class="fld"><label>Peserta</label><div style="height:auto;padding:5px 6px"><span class="pill">Dr. Contoh A</span><span class="pill">Contoh B, M.Pd.</span><span class="pill">Contoh C</span><span class="pill">+9</span></div></div><span class="mbtn">Simpan &amp; buat berkas</span></div></div></div>
+    <div class="scr" data-i="2"><div class="m"><div class="sb"><b class="mBn">SIMRAPAT</b><div>Dashboard</div><div>Input Rapat</div><div>Surat Tugas</div><div>Nomor Surat</div><div class="on">Layanan Surat</div><div>Kalender</div><div>Pengaturan</div></div>
+      <div class="mn2"><h6>Pengajuan surat keterangan</h6><div class="step"><i>1</i><span>Isi formulir pengajuan</span><span class="tag tg1">Selesai</span></div><div class="step"><i>2</i><span>Verifikasi oleh petugas</span><span class="tag tg1">Selesai</span></div><div class="step"><i>3</i><span>Surat diterbitkan &amp; nomor diberikan</span><span class="tag tg2">Proses</span></div><div class="step"><i class="w">4</i><span>Unduh surat (PDF)</span><span class="tag tg3">Menunggu</span></div></div></div></div>
+  </div><p class="cap" id="cap"></p></div>
+</div></section>
+
+<section id="cara"><div class="wrap">
+  <div class="sh rv"><span class="kk">Cara kerja</span><h2 id="lJudul"></h2></div>
+  <div class="steps" id="langkah"></div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <div class="sh rv"><span class="kk">Keunggulan</span><h2>Dibuat untuk kerja yang rapi</h2></div>
+  <div class="bento">
+    <div class="bt big rv"><h3>Berkas jadi otomatis</h3><p>Dokumen dan PDF dibuat dari templat instansi, diberi nama konsisten, lalu disimpan dan dibagikan sesuai pengaturan.</p><div class="mini"><span>Docs</span><span>PDF</span><span>Penamaan otomatis</span></div></div>
+    <div class="bt md rv" style="--d:.08s"><h3>Penomoran tanpa bentrok</h3><p>Nomor berurutan per jenis surat dan tahun, dengan pengunci agar tidak ganda walau dipakai bersamaan.</p><div class="mini"><span>Berurutan</span><span>Riwayat lengkap</span></div></div>
+    <div class="bt sm rv"><h3>Pengingat pintar</h3><p>Email pengingat terkirim sebelum rapat dan kegiatan.</p></div>
+    <div class="bt sm rv" style="--d:.08s"><h3>Jejak aktivitas</h3><p>Perubahan penting tercatat dan dapat diaudit.</p></div>
+    <div class="bt sm rv" style="--d:.16s"><h3>Hak akses per peran</h3><p>Setiap pengguna hanya melihat yang menjadi haknya.</p></div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <div class="sh rv"><span class="kk">FAQ</span><h2 id="qJudul"></h2></div>
+  <div class="faq" id="faq-list"></div>
+</div></section>
+
+<section id="kontak" class="alt"><div class="wrap">
+  <div class="band rv"><h2 id="kJudul"></h2><p id="kSub"></p>
+    <div class="cta" style="justify-content:center;margin:0"><a class="btn btn-p js-masuk" href="app/" id="bMasuk">Masuk</a><a class="btn btn-g js-daftar" href="app/#daftar" id="bDaftar">Buat Akun</a></div></div>
+  <div class="kon rv" id="kon"></div>
+</div></section>
+</main>
+
+<footer><div class="wrap"><span><b class="fi" id="fInst"></b><span id="fTeks"></span></span><nav aria-label="Tautan footer"><a href="#fitur">Fitur</a><a href="#faq">FAQ</a><a href="#kontak">Kontak</a><a class="js-masuk" href="app/">Masuk</a></nav></div></footer>
+<button class="totop" id="totop" type="button" aria-label="Kembali ke atas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<script>/*@JS*/</script>
+</body>
+</html>

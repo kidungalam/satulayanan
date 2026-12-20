@@ -1,0 +1,465 @@
+<script>
+        // ══════════════════════════════════════
+        // INIT & LOGIN
+        // ══════════════════════════════════════
+        window.onload = function() {
+            const s = sessionStorage.getItem('simrapat_user');
+            if (s) activateAppMode(JSON.parse(s));
+            const sel = document.getElementById('lap_tahun');
+            const y = new Date().getFullYear();
+            for (let i = y; i >= y - 5; i--) sel.add(new Option(i, i));
+        };
+
+        // Peringatan gagal login: pesan di atas formulir, kolom ditandai merah, formulir bergetar, password dikosongkan.
+        function lgGagalLogin(pesan) {
+            const al = document.getElementById('login_alert'), form = document.getElementById('formLogin');
+            const em = document.getElementById('login_email'), pw = document.getElementById('login_password');
+            if (al) { al.textContent = pesan; al.hidden = false; }
+            [em, pw].forEach(function (x) { if (x) { x.classList.add('lg-invalid'); x.setAttribute('aria-invalid', 'true'); } });
+            if (form) { form.classList.remove('lg-shake'); void form.offsetWidth; form.classList.add('lg-shake'); }
+            if (pw) { pw.value = ''; pw.focus(); }
+        }
+        function lgBersihLogin() {
+            const al = document.getElementById('login_alert'); if (al) al.hidden = true;
+            ['login_email', 'login_password'].forEach(function (id) { const x = document.getElementById(id); if (x) { x.classList.remove('lg-invalid'); x.removeAttribute('aria-invalid'); } });
+        }
+        document.addEventListener('input', function (e) { if (e.target && (e.target.id === 'login_email' || e.target.id === 'login_password')) lgBersihLogin(); });
+
+        function handleLogin(e) {
+            e.preventDefault();
+            lgBersihLogin();
+            const email = document.getElementById('login_email').value;
+            const pass = document.getElementById('login_password').value;
+            const btn = document.getElementById('btn-login-submit');
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Verifikasi...';
+            btn.disabled = true;
+            srv.withSuccessHandler(function(res) {
+                if (res.success) {
+                    sessionStorage.setItem('simrapat_user', JSON.stringify(res));
+                    activateAppMode(res);
+                } else {
+                    lgGagalLogin((res && res.message) || 'Login gagal.');
+                    btn.innerHTML = 'MASUK';
+                    btn.disabled = false;
+                }
+            }).withFailureHandler(function(err) {
+                Swal.fire('Error Server', 'Terjadi kesalahan pada server: ' + (err.message || err), 'error');
+                btn.innerHTML = 'MASUK';
+                btn.disabled = false;
+            }).prosesLoginManual(email, pass);
+        }
+
+        // Password sementara (akun impor / dibuat admin / direset admin) wajib diganti sebelum aplikasi dipakai.
+        let _wgBuka = false;
+        function mulaiWajibGanti(res) {
+            if (_wgBuka) return;
+            _wgBuka = true;
+            Swal.fire({
+                title: 'Ganti password Anda', width: 460, allowOutsideClick: false, allowEscapeKey: false, showCancelButton: false, showDenyButton: true,
+                denyButtonText: 'Keluar', confirmButtonText: 'Simpan password baru', focusConfirm: false,
+                html: '<div class="text-start small"><div class="alert alert-warning py-2 mb-2"><i class="bi bi-shield-exclamation me-1"></i>Akun Anda memakai <b>password sementara</b>. Demi keamanan, segera buat password baru yang hanya Anda ketahui.</div>'
+                    + '<label class="form-label mb-1">Password baru</label><input type="password" id="wg_pw1" class="form-control form-control-sm mb-2" autocomplete="new-password" placeholder="Min. 8 karakter, ada huruf dan angka">'
+                    + '<label class="form-label mb-1">Ulangi password baru</label><input type="password" id="wg_pw2" class="form-control form-control-sm" autocomplete="new-password"></div>',
+                preConfirm: function () {
+                    const a = document.getElementById('wg_pw1').value, b = document.getElementById('wg_pw2').value;
+                    if (a.length < 8 || !/[A-Za-z]/.test(a) || !/[0-9]/.test(a)) { Swal.showValidationMessage('Password minimal 8 karakter dan mengandung huruf serta angka.'); return false; }
+                    if (a !== b) { Swal.showValidationMessage('Ulangan password tidak sama.'); return false; }
+                    return new Promise(function (ok) {
+                        srv.withSuccessHandler(function (r) {
+                            if (r && r.success) ok(true);
+                            else { Swal.showValidationMessage((r && r.message) || 'Gagal menyimpan password.'); ok(false); }
+                        }).withFailureHandler(function (e) { Swal.showValidationMessage(String((e && e.message) || e).replace(/^.*?(WAJIB_GANTI|AKSES_DITOLAK):\s*/, '')); ok(false); }).gantiPasswordWajib(a);
+                    });
+                }
+            }).then(function (x) {
+                _wgBuka = false;
+                if (x.isConfirmed && x.value) {
+                    res.wajibGanti = false;
+                    try { sessionStorage.setItem('simrapat_user', JSON.stringify(res)); } catch (e) {}
+                    Swal.fire({ icon: 'success', title: 'Password diganti', timer: 1400, showConfirmButton: false });
+                    activateAppMode(res);
+                } else if (x.isDenied) { forceLogout(); }
+            });
+        }
+
+        function activateAppMode(res) {
+            document.getElementById('login-container').style.opacity = '0';
+            setTimeout(() => document.getElementById('login-container').style.display = 'none', 500);
+            document.getElementById('app-container').style.display = 'block';
+            // Tampilkan mobile topbar hanya di layar kecil
+            if (window.innerWidth <= 768) document.getElementById('mobileTopbar').style.display = 'flex';
+            document.getElementById('ui_user_photo').src = res.foto || 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
+            document.getElementById('ui_user_name').innerText = res.nama;
+            document.getElementById('ui_user_role').innerText = res.role;
+            document.getElementById('dash_user_name').innerText = res.nama;
+            currentUser = res;
+            try { const bb = JSON.parse(localStorage.getItem('simrapat_brand') || 'null'); if (bb && bb.judul) document.title = bb.judul; } catch (e) {}
+            if (res.wajibGanti) { mulaiWajibGanti(res); return; }   // akun sementara: wajib ganti password sebelum memakai aplikasi
+            filterMenuByAccess(res.menuAccess || '');
+            initApp();
+            if (typeof pgnMuat === 'function') pgnMuat(true);
+            // MULAI AUTO LOGOUT SETELAH LOGIN
+            initIdleTimer(); // <-- TAMBAHKAN
+        }
+
+        /*function filterMenuByAccess(accessStr) {
+            const allowed = accessStr.split(',').map(s => s.trim()).filter(Boolean);
+            if (allowed.length === 0) return;
+            document.querySelectorAll('.sidebar .nav-link[onclick*="switchMenu"]').forEach(el => {
+                const match = el.getAttribute('onclick').match(/switchMenu\('([^']+)'/);
+                if (match) {
+                    const menuId = match[1];
+                    if (!allowed.includes(menuId) && menuId !== 'dashboard') {
+                        el.style.display = 'none';
+                    } else {
+                        el.style.display = 'flex';
+                    }
+                }
+            });
+        }*/
+
+        const MENU_KHUSUS_SUPER = ['settings', 'log-sistem', 'manajemen-db', 'otomasi', 'integritas', 'layanan-kelola', 'layanan-legal-kelola'];
+        function filterMenuByAccess(accessStr) {
+            const links = document.querySelectorAll('.sidebar .nav-link[onclick*="switchMenu"]');
+            const allowed = String(accessStr || '').split(',').map(s => s.trim()).filter(Boolean);
+            links.forEach(el => {
+                el.style.display = '';
+                const wajibSuper = el.hasAttribute('data-super');
+                if (wajibSuper && !isSuperUser()) { el.style.display = 'none'; return; }
+                if (el.getAttribute('data-akses') === 'aset-pinjam' && currentUser && currentUser.asetBoleh === false) { el.style.display = 'none'; return; }
+                if (el.hasAttribute('data-semua')) return;
+                if (isSuperUser()) return;
+                const m = (el.getAttribute('onclick') || '').match(/switchMenu\('([^']+)'/);
+                const kunci = m ? (el.getAttribute('data-akses') || m[1]) : '';
+                if (currentUser && currentUser.role === 'Admin' && MENU_KHUSUS_SUPER.indexOf(kunci) !== -1) { el.style.display = 'none'; return; }
+                if (m && !allowed.includes(kunci)) el.style.display = 'none';
+            });
+            navRefreshGrup();
+            favRender();
+        }
+
+        window.onerror = function(msg, src, line, col, err) {
+            console.error('JS Error:', msg, 'at', src, 'line', line);
+            if (document.getElementById('app-container').style.display !== 'none') {
+                var errDiv = document.getElementById('_global_err_banner');
+                if (!errDiv) {
+                    errDiv = document.createElement('div');
+                    errDiv.id = '_global_err_banner';
+                    errDiv.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#c53030;color:#fff;padding:10px 16px;font-size:.85rem;';
+                    document.body.appendChild(errDiv);
+                }
+                errDiv.textContent = 'JavaScript Error: ' + msg + ' (line ' + line + ')';
+            }
+            return false;
+        };
+
+        function initApp() {
+            try {
+              if (!window._uiBooted) {
+                $('.select2-peserta').select2({
+                    placeholder: "Ketik nama untuk mencari...",
+                    allowClear: true
+                });
+                $('#selectPeserta').on('change', function() {
+                    updatePesertaCounter();
+                });
+                $('#st_selectPeserta').on('change', function() {
+                    updatePesertaCounter_st();
+                });
+                $('.select2-pengundang').select2({
+                    placeholder: "Pilih atau cari pengundang...",
+                    allowClear: true
+                });
+                $('.select2-pejabat').select2({
+                    placeholder: "Pilih atau cari pejabat...",
+                    allowClear: true
+                });
+                // Inisialisasi select2 untuk pejabat Surat Tugas Panitia
+                $('.select2-stp-pejabat').select2({
+                    placeholder: "Pilih atau cari pejabat...",
+                    allowClear: true
+                });
+                $('.select2-rapat-notulen').select2({
+                    placeholder: "Pilih atau cari rapat...",
+                    allowClear: true
+                });
+                $('.select2-st-peminta').select2({
+                    placeholder: "Pilih atau cari peminta surat...",
+                    allowClear: true
+                });
+                $('.select2-st-peserta').select2({
+                    placeholder: "Ketik nama untuk mencari...",
+                    allowClear: true
+                });
+              }
+
+                if (!(typeof userHanyaLayanan === 'function' && userHanyaLayanan())) {
+                srv.withSuccessHandler(function(list) {
+                    _daftarPegawai = list || [];
+                    const selP = document.getElementById('selectPeserta');
+                    // Reset dulu agar tidak duplikat saat reload
+                    while (selP.options.length) selP.remove(0);
+                    _daftarPegawai.forEach(p => selP.add(new Option(p.nama + (p.keterangan ? ' (' + p.keterangan + ')' : ''), p.email + '|' + p.nama)));
+                    $('.select2-peserta').trigger('change');
+
+                    const selPg = document.getElementById('pengundang_select');
+                    while (selPg.options.length) selPg.remove(0);
+                    _daftarPegawai.forEach(p => selPg.add(new Option(p.nama + (p.keterangan ? ' (' + p.keterangan + ')' : ''), p.nama)));
+                    $('#pengundang_select').val(null).trigger('change'); // TAMBAHKAN INI
+
+                    // Dropdown Surat Tugas: Peminta (single) & Peserta (multi)
+                    const selStPeminta = document.getElementById('st_peminta_select');
+                    if (selStPeminta) {
+                        while (selStPeminta.options.length) selStPeminta.remove(0);
+                        selStPeminta.add(new Option('-- Pilih Peminta --', ''));
+                        _daftarPegawai.forEach(p => selStPeminta.add(new Option(p.nama + (p.keterangan ? ' (' + p.keterangan + ')' : ''), p.nama + '|' + p.email)));
+                        $('.select2-st-peminta').trigger('change');
+                        $(selStPeminta).off('change.autofillEmail').on('change.autofillEmail', function() {
+                            const val = this.value || '';
+                            const email = val.includes('|') ? val.split('|')[1] : '';
+                            document.getElementById('st_peminta_email').value = email || '';
+                        });
+                    }
+
+
+
+
+                    const selStPeserta = document.getElementById('st_selectPeserta');
+                    if (selStPeserta) {
+                        while (selStPeserta.options.length) selStPeserta.remove(0);
+                        _daftarPegawai.forEach(p => selStPeserta.add(new Option(p.nama + (p.keterangan ? ' (' + p.keterangan + ')' : ''), p.email + '|' + p.nama + '|' + (p.nik || '-'))));
+                        $('.select2-st-peserta').trigger('change');
+                    }
+
+                    _rawPgw = _daftarPegawai;
+                    renderPage('pgw');
+                    // Dropdown siap — terapkan peserta yang pending (jika ada edit dipanggil duluan)
+                    _pesertaDropdownReady = true;
+                    _applyPendingPeserta();
+                }).getDaftarPegawai();
+
+                srv.withSuccessHandler(function(list) {
+                    _daftarPejabat = list || [];
+                    const selJ = document.getElementById('pejabat_select');
+                    while (selJ.options.length) selJ.remove(0);
+                    selJ.add(new Option('-- Tidak ada / Pilih --', ''));
+                    _daftarPejabat.forEach(p => selJ.add(new Option(p.jabatan + ' — ' + p.nama, p.jabatan + ' — ' + p.nama)));
+                    $('.select2-pejabat').trigger('change');
+                    _rawPjb = _daftarPejabat;
+                    renderPage('pjb');
+
+                    // ====== TAMBAHKAN BAGIAN INI ======
+                    // Isi dropdown Pejabat untuk Surat Tugas (dari sheet Pejabat)
+                    const selStPejabat = document.getElementById('st_pejabat_select');
+                    if (selStPejabat) {
+                        while (selStPejabat.options.length) selStPejabat.remove(0);
+                        selStPejabat.add(new Option('-- Pilih Pejabat --', ''));
+                        _daftarPejabat.forEach(p => {
+                            const val = (p.nik || '') + '|' + p.nama + '|' + p.jabatan;
+                            const display = p.nama + ' (' + p.jabatan + ')' + (p.nik ? ' - ' + p.nik : '');
+                            selStPejabat.add(new Option(display, val));
+                        });
+                        $('.select2-st-pejabat').trigger('change');
+                    }
+
+                    // Isi dropdown Pejabat untuk Surat Tugas Panitia
+                    const selStpPejabat = document.getElementById('stp_pejabat_select');
+                    if (selStpPejabat) {
+                        while (selStpPejabat.options.length) selStpPejabat.remove(0);
+                        selStpPejabat.add(new Option('-- Pilih Pejabat --', ''));
+                        _daftarPejabat.forEach(p => {
+                            const val = (p.nik || '') + '|' + p.nama + '|' + p.jabatan;
+                            const display = p.nama + ' (' + p.jabatan + ')' + (p.nik ? ' - ' + p.nik : '');
+                            selStpPejabat.add(new Option(display, val));
+                        });
+                        $('.select2-stp-pejabat').trigger('change');
+                    }
+
+                    // ====== AKHIR TAMBAHAN ======
+
+                }).getDaftarPejabat();
+
+
+
+                loadDashboardData();
+                if (isAdminRole(currentUser.role)) { if (isSuperUser()) loadSettingsData(); if (isSuperUser() || String(currentUser.menuAccess || '').split(',').map(function (s) { return s.trim(); }).indexOf('manajemen-user') !== -1) loadTabelUser(); }   // fungsi khusus Admin
+                }   // akhir: pemuatan data kerja (dilewati untuk akun khusus Layanan Surat)
+                if (typeof layananLanding === 'function') layananLanding();
+            } catch (e) {
+                console.error('initApp crash:', e);
+                if (typeof Swal !== 'undefined') Swal.fire('Error Inisialisasi', 'Gagal memuat aplikasi: ' + e.message, 'error');
+            }
+            if (!window._uiBooted) {
+            setInterval(() => {
+                const t = new Date().toLocaleTimeString('id-ID');
+                document.getElementById('clock').innerText = t;
+                const cm = document.getElementById('clock_m');
+                if (cm) cm.innerText = t;
+            }, 1000);
+
+            window.addEventListener('resize', () => {
+                const tb = document.getElementById('mobileTopbar');
+                if (!tb) return;
+                if (window.innerWidth <= 768 && document.getElementById('app-container').style.display !== 'none') {
+                    tb.style.display = 'flex';
+                } else {
+                    tb.style.display = 'none';
+                    closeMobileSidebar();
+                }
+            });
+
+            document.getElementById('autoRefreshControl').addEventListener('change', function() {
+                clearInterval(autoRefreshTimer);
+                const ms = parseInt(this.value);
+                if (ms > 0) {
+                    autoRefreshTimer = setInterval(loadDashboardJikaAktif, ms);
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        showConfirmButton: false,
+                        timer: 2000,
+                        icon: 'info',
+                        title: 'Auto Refresh Aktif'
+                    });
+                }
+            });
+            window._uiBooted = true;
+            }
+        }
+
+        function updatePesertaCounter() {
+            const sel = document.getElementById('selectPeserta');
+            const count = sel ? sel.selectedOptions.length : 0;
+            const counter = document.getElementById('peserta_counter');
+            const infoText = document.getElementById('peserta_counter_text');
+
+            if (counter) {
+                counter.textContent = count + ' dipilih';
+                counter.className = 'badge ms-2 ' + (count > 0 ? 'bg-success' : 'bg-secondary');
+            }
+            if (infoText) {
+                infoText.textContent = count > 0 ?
+                    count + ' peserta telah dipilih' :
+                    'Belum ada peserta dipilih';
+            }
+            if (typeof ruFormHint === 'function') ruFormHint();
+        }
+
+
+        function updatePesertaCounter_st() {
+            const sel = document.getElementById('st_selectPeserta');
+            const count = sel ? sel.selectedOptions.length : 0;
+            const counter = document.getElementById('peserta_counter_st');
+            const infoText = document.getElementById('peserta_counter_text_st');
+
+            if (counter) {
+                counter.textContent = count + ' dipilih';
+                counter.className = 'badge ms-2 ' + (count > 0 ? 'bg-success' : 'bg-secondary');
+            }
+            if (infoText) {
+                infoText.textContent = count > 0 ?
+                    count + ' peserta telah dipilih' :
+                    'Belum ada peserta dipilih';
+            }
+        }
+
+        // ══════════════════════════════════════
+        // NAVIGASI
+        // ══════════════════════════════════════
+        function toggleSidebar() {
+            const sb = document.getElementById('sidebar');
+            if (window.innerWidth <= 768) {
+                toggleMobileSidebar();
+            } else {
+                sb.classList.toggle('collapsed');
+                try { localStorage.setItem('simrapat_sb_ciut', sb.classList.contains('collapsed') ? '1' : '0'); } catch (e) {}
+                navTutupFlyout();
+                navSinkronGrup();
+            }
+        }
+
+        function toggleMobileSidebar() {
+            const sb = document.getElementById('sidebar');
+            const ov = document.getElementById('sidebarOverlay');
+            sb.classList.toggle('mobile-open');
+            ov.classList.toggle('show');
+        }
+
+        function closeMobileSidebar() {
+            document.getElementById('sidebar').classList.remove('mobile-open');
+            document.getElementById('sidebarOverlay').classList.remove('show');
+        }
+        // Tutup sidebar mobile saat menu dipilih
+        // muat ulang dasbor hanya bila sedang ditampilkan (hindari kerja server sia-sia saat menyimpan di menu lain)
+        function loadDashboardJikaAktif() {
+            const m = document.getElementById('menu-dashboard');
+            if (m && m.classList.contains('active')) loadDashboardData();
+        }
+        function switchMenu(id, el) {
+            document.querySelectorAll('.app-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.sidebar .nav-link').forEach(n => n.classList.remove('active'));
+            document.getElementById('menu-' + id).classList.add('active');
+            if (el) el.classList.add('active');
+            navSetAktif(id === 'layanan-ajukan' ? 'layanan-beranda' : id);
+            closeMobileSidebar();
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+            if (id === 'dashboard') loadDashboardData();
+            if ((id === 'dashboard' || id === 'layanan-beranda') && typeof pgnMuat === 'function') pgnMuat(false);
+            if (id === 'pengumuman' && typeof pgnMuatAdmin === 'function') pgnMuatAdmin();
+            if (id.indexOf('layanan-') === 0 && typeof layananMasuk === 'function') layananMasuk(id);
+            if (id === 'input-form') loadTabelInput();
+            if (id === 'generate-berkas') loadTabelGenerateBerkas();
+            if (id === 'kalender-reminder') loadTabelKalender();
+            if (id === 'notulen') {
+                loadTabelNotulen();
+                loadRapatDropdownNotulen();
+            }
+            if (id === 'st-input') loadTabelSuratTugasInput();
+            if (id === 'st-generate') loadTabelSuratTugasGenerate();
+            if (id === 'st-monitoring') loadTabelSuratTugasMonitoring();
+
+
+            if (id === 'st-panitia-input') {
+                // pastikan ada minimal 1 baris peserta saat pertama masuk
+                if (document.getElementById('stp_peserta_body').children.length === 0) {
+                    tambahBarisPesertaSTP();
+                }
+            }
+            if (id === 'st-panitia-list') loadTabelSuratTugasPanitia();
+
+
+            if (id === 'manajemen-db') {
+                loadTabelPegawai();
+                loadTabelPejabat();
+            }
+            if (id === 'manajemen-user') loadTabelUser();
+            if (id === 'settings') loadSettingsData();
+            if (id === 'log-sistem') loadLogSistem();
+            if (id === 'otomasi') loadOtomasi();
+            if (id === 'nomor-surat') initNomorSurat();
+            if (id === 'ruang-status') initRuangStatus();
+            if (id === 'ruang-jadwal') initRuangJadwal();
+            if (id === 'ruang-kalender') initRuangKalender();
+            if (id === 'ruang-pesan') initRuangPesan();
+            if (id === 'ruang-laporan') initRuangLaporan();
+            if (id === 'ruang-kelola') initRuangKelola();
+            if (id === 'ekspedisi') initEkspedisi();
+            if (id === 'aset-pinjam') initAsetPinjam();
+            if (id === 'aset-antrean') initAsetAntrean();
+            if (id === 'aset-kelola') initAsetKelola();
+            if (id === 'kelompok') initKelompok();
+            if (id === 'laporan-st') initLaporanST();
+            if (id === 'riwayat-pegawai') initRiwayatPegawai();
+        }
+
+        function switchSubTab(name, el) {
+            document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.sub-tab-content').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById('subtab-' + name).classList.add('active');
+        }
+
+</script>

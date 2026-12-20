@@ -1,0 +1,16 @@
+{
+  "name": "simrapat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SIMRAPAT - tampilan di GitHub Pages, server di Google Apps Script",
+  "scripts": {
+    "build": "node build.js",
+    "serve": "npx --yes serve docs -l 3000",
+    "stage:gas": "node scripts/stage-gas.js",
+    "push:gas": "node scripts/stage-gas.js && clasp push",
+    "sinkron": "node scripts/sinkron.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

@@ -1,0 +1,323 @@
+<script>
+        // ══════════════════════════════════════
+        // NOMOR SURAT (Umum manual / ICMB otomatis)
+        // ══════════════════════════════════════
+        let _rawNs = [];
+        const NS_BATAS_TAMPIL = 300;
+
+        function nsHariIni() {
+            const d = new Date(), p = n => (n < 10 ? '0' : '') + n;
+            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+        }
+
+        function initNomorSurat() {
+            const tg = document.getElementById('ns_tanggal');
+            if (!tg.value) tg.value = nsHariIni();
+            aktifkanPilihPegawai('ns_peminta');
+            if (!document.getElementById('ns_peminta_sel').value) nsIsiPeminta();
+            nsGantiJenis();
+            nsGantiKegiatan();
+            nsMuat();
+        }
+
+        // jenis kegiatan: Undangan -> nama, tanggal, jam mulai wajib diisi
+        function nsGantiKegiatan() {
+            const und = document.getElementById('ns_keg_jenis').value === 'Undangan';
+            document.getElementById('ns_keg_wrap').style.display = und ? '' : 'none';
+            ['ns_keg_nama', 'ns_keg_tgl', 'ns_keg_mulai'].forEach(id => { document.getElementById(id).required = und; });
+        }
+
+        // ---------- Buat rapat dari undangan ----------
+        function nsLinkInputAgenda() {
+            const el = document.querySelector('.sidebar .nav-link[onclick*="input-form"]');
+            return el && el.style.display !== 'none' ? el : null;
+        }
+        function nsBisaBuatRapat() { return !!nsLinkInputAgenda(); }
+        function nsBuatRapat(id) {
+            const r = _rawNs.find(x => x.id === id);
+            const link = nsLinkInputAgenda();
+            if (!r || !link) return;
+            if (r.rapatId) return Swal.fire('Info', 'Undangan ini sudah menjadi rapat ' + r.rapatId + '.', 'info');
+            const mulai = function() {
+                switchMenu('input-form', link);
+                resetFormInput();
+                const m0 = jamMenitNs(r.kegMulai), m1 = jamMenitNs(r.kegSelesai);
+                undTerapkan({ id: r.id, nomor: r.nomor, tanggalSurat: r.tanggal, nama: r.kegNama, tanggal: r.kegTanggal, mulai: r.kegMulai, selesai: r.kegSelesai,
+                              durasi: (m0 !== null && m1 !== null && m1 > m0) ? (m1 - m0) : 0 });
+            };
+            const terisi = ['nama_rapat', 'tanggal', 'nomor_surat'].some(k => (document.getElementById(k).value || '').trim() !== '');
+            if (!terisi) return mulai();
+            Swal.fire({ title: 'Form Input Agenda sudah berisi', text: 'Kosongkan isian itu dan isi dari undangan ' + r.nomor + '?', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, ganti', cancelButtonText: 'Batal' })
+                .then(function(res) { if (res.isConfirmed) mulai(); });
+        }
+        function jamMenitNs(j) {
+            const p = String(j || '').split(':');
+            if (p.length < 2) return null;
+            const a = parseInt(p[0], 10), b = parseInt(p[1], 10);
+            return isNaN(a) || isNaN(b) ? null : a * 60 + b;
+        }
+
+        function nsKegiatanTeks(r) {
+            if (r.kegJenis !== 'Undangan') return '';
+            return esc(r.kegNama) + ' &middot; ' + esc(r.kegTanggal) + ', ' + esc(r.kegMulai) + (r.kegSelesai ? '–' + esc(r.kegSelesai) : '');
+        }
+
+        function nsGantiJenis() {
+            const icmb = document.getElementById('ns_jenis').value === 'ICMB';
+            const inp = document.getElementById('ns_nomor');
+            inp.readOnly = icmb;
+            inp.required = !icmb;
+            if (icmb) { inp.value = ''; inp.placeholder = 'Dibuat otomatis saat disimpan'; nsPreview(); }
+            else { inp.placeholder = 'Ketik nomor surat...'; document.getElementById('ns_nomor_info').textContent = '(ketik manual; sistem memperingatkan bila nomor sudah dipakai)'; }
+        }
+
+        function nsPreview() {
+            if (document.getElementById('ns_jenis').value !== 'ICMB') return;
+            const tg = document.getElementById('ns_tanggal').value;
+            if (!tg) return;
+            srv.withSuccessHandler(function(res) {
+                if (document.getElementById('ns_jenis').value !== 'ICMB') return;
+                if (res && res.success) {
+                    document.getElementById('ns_nomor').value = res.nomor;
+                    document.getElementById('ns_nomor_info').textContent = '(perkiraan; nomor final ditetapkan saat disimpan)';
+                } else { document.getElementById('ns_nomor').value = ''; }
+            }).withFailureHandler(function() {}).previewNomorIcmb(tg);
+        }
+
+        function nsReset() {
+            document.getElementById('formNomorSurat').reset();
+            document.getElementById('ns_tanggal').value = nsHariIni();
+            nsIsiPeminta();
+            nsGantiJenis();
+            nsGantiKegiatan();
+        }
+
+        function nsIsiPeminta() {
+            isiPilihPegawai('ns_peminta', (typeof currentUser === 'object' && currentUser && currentUser.nama) || '');
+        }
+
+        function nsBacaFile(file, cb) {
+            if (!file) return cb(null);
+            if (file.size > 10 * 1024 * 1024) { Swal.fire('Perhatian', 'Ukuran file maksimal 10 MB.', 'warning'); return; }
+            const reader = new FileReader();
+            reader.onload = function(ev) { cb({ bytesBase64: String(ev.target.result).split(',')[1], mimeType: file.type, name: file.name }); };
+            reader.onerror = function() { Swal.fire('Gagal', 'File tidak dapat dibaca.', 'error'); };
+            reader.readAsDataURL(file);
+        }
+
+        function nsSimpan(e) {
+            e.preventDefault();
+            const btn = document.getElementById('ns_btn_simpan');
+            const fileEl = document.getElementById('ns_file');
+            if (!nilaiPilihPegawai('ns_peminta').nama) return Swal.fire('Perhatian', 'Peminta nomor surat wajib diisi.', 'warning');
+            const kirim = function(file, abaikan, abaikanPer) {
+                const payload = {
+                    jenis: document.getElementById('ns_jenis').value,
+                    tanggal: document.getElementById('ns_tanggal').value,
+                    hijri: hijriKumpul({ tanggal: 'ns_tanggal', keg_tgl: 'ns_keg_tgl' }),
+                    nomor: document.getElementById('ns_nomor').value.trim(),
+                    tujuan: document.getElementById('ns_tujuan').value.trim(),
+                    peminta: nilaiPilihPegawai('ns_peminta').nama,
+                    keterangan: document.getElementById('ns_ket').value.trim(),
+                    kegJenis: document.getElementById('ns_keg_jenis').value,
+                    kegNama: document.getElementById('ns_keg_nama').value.trim(),
+                    kegTanggal: document.getElementById('ns_keg_tgl').value,
+                    kegMulai: document.getElementById('ns_keg_mulai').value,
+                    kegSelesai: document.getElementById('ns_keg_selesai').value,
+                    file: file, abaikanDuplikat: !!abaikan, abaikanPeringatan: !!abaikanPer
+                };
+                btn.disabled = true;
+                srv.withSuccessHandler(function(res) {
+                    btn.disabled = false;
+                    if (res && res.success) {
+                        Swal.fire({ title: 'Berhasil!', icon: 'success', html: '<div class="mb-1">' + esc(res.message) + '</div><div class="fw-bold" style="font-size:1.05rem;word-break:break-all;">' + esc(res.nomor) + '</div><div class="text-muted" style="font-size:.78rem;">ID: ' + esc(res.id) + ' &middot; Status: ' + esc(res.status) + '</div>' });
+                        nsReset();
+                        nsMuat();
+                    } else if (res && res.duplikat) {
+                        const d = res.detail || {};
+                        Swal.fire({ title: 'Nomor sudah dipakai', icon: 'warning', showCancelButton: true, confirmButtonText: 'Tetap simpan', cancelButtonText: 'Batal',
+                            html: '<div style="font-size:.85rem;">' + esc(res.message) + '<br><small class="text-muted">' + esc(d.id || '') + ' &middot; ' + esc(d.tanggal || '') + ' &middot; ' + esc(d.status || '') + '<br>' + esc(d.tujuan || '') + '</small></div>'
+                        }).then(function(r) { if (r.isConfirmed) kirim(file, true, abaikanPer); });
+                    } else if (res && res.peringatan) {
+                        Swal.fire({ title: 'Perlu diperiksa', icon: 'warning', showCancelButton: true, confirmButtonText: 'Tetap simpan', cancelButtonText: 'Periksa lagi',
+                            html: '<div class="text-start" style="font-size:.85rem;"><ul class="mb-0">' + (res.daftar || []).map(d => '<li>' + esc(d) + '</li>').join('') + '</ul></div>'
+                        }).then(function(r) { if (r.isConfirmed) kirim(file, abaikan, true); });
+                    } else {
+                        Swal.fire('Gagal!', (res && res.message) || 'Gagal menyimpan.', 'error');
+                    }
+                }).withFailureHandler(function(err) { btn.disabled = false; Swal.fire('Error Server', err.message || err, 'error'); }).simpanNomorSurat(payload);
+            };
+            if (fileEl.files && fileEl.files[0]) nsBacaFile(fileEl.files[0], function(f) { if (f) kirim(f, false); });
+            else kirim(null, false);
+        }
+
+        function nsMuat() {
+            document.getElementById('ns-tbody').innerHTML = skelBaris(8);
+            srv.swr.withSuccessHandler(function(list) {
+                _rawNs = Array.isArray(list) ? list : [];
+                const sel = document.getElementById('ns_f_tahun'), cur = sel.value;
+                const th = Array.from(new Set(_rawNs.map(x => x.tahun).filter(Boolean))).sort((a, b) => b - a);
+                sel.innerHTML = '<option value="0">Semua Tahun</option>' + th.map(t => '<option value="' + esc(t) + '">' + esc(t) + '</option>').join('');
+                if (cur && th.map(String).indexOf(cur) !== -1) sel.value = cur;
+                nsRender();
+            }).withFailureHandler(function(err) {
+                document.getElementById('ns-tbody').innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">Gagal memuat: ' + esc(err.message || err) + '</td></tr>';
+            }).getListNomorSurat();
+        }
+
+        function nsFilter() {
+            const q = document.getElementById('ns_cari').value.trim().toLowerCase();
+            const th = Number(document.getElementById('ns_f_tahun').value) || 0;
+            const jn = document.getElementById('ns_f_jenis').value, st = document.getElementById('ns_f_status').value, kg = document.getElementById('ns_f_keg').value;
+            return _rawNs.filter(x => {
+                if (th && x.tahun !== th) return false;
+                if (jn && x.jenis !== jn) return false;
+                if (st && x.status !== st) return false;
+                if (kg && x.kegJenis !== kg) return false;
+                if (q && (x.nomor + ' ' + x.tujuan + ' ' + x.peminta + ' ' + x.keterangan + ' ' + x.id + ' ' + x.kegNama).toLowerCase().indexOf(q) === -1) return false;
+                return true;
+            });
+        }
+
+        function nsBadge(s) {
+            const m = { Terpakai: 'bg-success', Dipesan: 'bg-warning text-dark', Batal: 'bg-secondary' };
+            return '<span class="badge ' + (m[s] || 'bg-light text-dark') + '">' + esc(s) + '</span>';
+        }
+
+        function nsIkonFile(nama) {
+            const n = String(nama || '').toLowerCase();
+            return n.slice(-4) === '.pdf'
+                ? '<i class="bi bi-file-earmark-pdf-fill" style="color:#d93025;" title="PDF"></i>'
+                : '<i class="bi bi-file-earmark-word-fill" style="color:#2b579a;" title="Word"></i>';
+        }
+
+        function nsRingkas() {
+            const thIni = new Date().getFullYear();
+            const tahunIni = _rawNs.filter(x => x.tahun === thIni);
+            const icmb = tahunIni.filter(x => x.jenis === 'ICMB' && x.status !== 'Batal').sort((a, b) => b.urut - a.urut)[0];
+            const kartu = (ik, lb, v, warna) => '<div class="col-6 col-md-3"><div class="custom-card p-3"><div class="text-muted" style="font-size:.72rem;"><i class="bi ' + ik + ' me-1"></i>' + esc(lb) + '</div><div class="fw-bold" style="font-size:1.05rem;color:' + warna + ';word-break:break-all;">' + esc(v) + '</div></div></div>';
+            document.getElementById('ns-ringkas').innerHTML =
+                kartu('bi-calendar3', 'Nomor tahun ' + thIni, tahunIni.length, '#667eea') +
+                kartu('bi-hash', 'ICMB terakhir (' + thIni + ')', icmb ? icmb.nomor : '-', '#2f855a') +
+                kartu('bi-hourglass-split', 'Dipesan (surat menyusul)', _rawNs.filter(x => x.status === 'Dipesan').length, '#b7791f') +
+                kartu('bi-x-octagon', 'Dibatalkan', _rawNs.filter(x => x.status === 'Batal').length, '#718096');
+        }
+
+        function nsRender() {
+            nsRingkas();
+            const tb = document.getElementById('ns-tbody');
+            const hasil = nsFilter();
+            if (!hasil.length) { tb.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Belum ada data nomor surat.</td></tr>'; document.getElementById('ns-info').textContent = ''; return; }
+            const tampil = hasil.slice(0, NS_BATAS_TAMPIL);
+            tb.innerHTML = tampil.map(r => {
+                const batal = r.status === 'Batal';
+                const file = r.urlFile
+                    ? '<a href="' + safeUrl(r.urlFile) + '" target="_blank" rel="noopener" class="text-decoration-none" title="Buka file surat">' + nsIkonFile(r.namaFile) + ' <small>Buka</small></a>'
+                    : '<span class="text-muted" style="font-size:.74rem;">Belum ada</span>';
+                const bisaBuatRapat = r.kegJenis === 'Undangan' && !r.rapatId && nsBisaBuatRapat();
+                const aksi = batal ? '<small class="text-muted" title="' + esc(r.alasan) + '">' + esc(r.alasan ? 'Alasan: ' + r.alasan : '') + '</small>' : `<div class="d-flex gap-1 justify-content-center flex-wrap">
+                    <button class="btn btn-xs btn-outline-info" onclick="nsEdit(${jsArg(r.id)})" title="Edit tujuan / keterangan / peminta" aria-label="Edit"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-xs btn-outline-primary" onclick="nsUpload(${jsArg(r.id)})" title="${esc(r.urlFile ? 'Ganti file surat' : 'Unggah file surat')}" aria-label="Unggah file"><i class="bi bi-upload"></i></button>
+                    ${r.status === 'Dipesan' ? `<button class="btn btn-xs btn-outline-success" onclick="nsStatus(${jsArg(r.id)}, 'terpakai')" title="Tandai Terpakai (tanpa file)" aria-label="Tandai terpakai"><i class="bi bi-check2-circle"></i></button>` : ''}
+                    ${bisaBuatRapat ? `<button class="btn btn-xs btn-outline-warning" onclick="nsBuatRapat(${jsArg(r.id)})" title="Buat rapat dari undangan ini" aria-label="Buat rapat"><i class="bi bi-calendar-plus"></i></button>` : ''}
+                    <button class="btn btn-xs btn-outline-danger" onclick="nsStatus(${jsArg(r.id)}, 'batal')" title="Batalkan nomor (tetap tercatat)" aria-label="Batalkan nomor"><i class="bi bi-x-octagon"></i></button>
+                </div>`;
+                return `<tr${batal ? ' style="opacity:.6;"' : ''}>
+      <td><span class="badge bg-light text-secondary border fw-semibold" style="font-size:.7rem;">${esc(r.id)}</span><br><span class="badge ${r.jenis === 'ICMB' ? 'bg-info text-dark' : 'bg-light text-dark border'}" style="font-size:.66rem;">${esc(r.jenis)}</span></td>
+      <td class="fw-semibold" style="font-size:.82rem;word-break:break-all;${batal ? 'text-decoration:line-through;' : ''}">${esc(r.nomor)}</td>
+      <td style="font-size:.78rem;text-align:center;">${esc(r.tanggal)}</td>
+      <td><div style="font-size:.82rem;">${esc(r.tujuan)}</div>${r.keterangan ? '<small class="text-muted">' + esc(r.keterangan) + '</small>' : ''}${r.kegJenis === 'Undangan' ? '<div style="font-size:.74rem;" class="mt-1"><span class="badge" style="background:#fef3c7;color:#92400e;">Undangan</span> ' + nsKegiatanTeks(r) + '</div>' : ''}${r.kegJenis === 'Undangan' && r.rapatId ? '<div style="font-size:.72rem;" class="mt-1"><span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25"><i class="bi bi-link-45deg"></i> Rapat ' + esc(r.rapatId) + '</span></div>' : ''}</td>
+      <td style="font-size:.78rem;">${esc(r.peminta)}</td>
+      <td class="text-center">${file}</td>
+      <td class="text-center">${nsBadge(r.status)}</td>
+      <td class="text-center">${aksi}</td>
+    </tr>`;
+            }).join('');
+            document.getElementById('ns-info').textContent = hasil.length > NS_BATAS_TAMPIL ? 'Menampilkan ' + NS_BATAS_TAMPIL + ' dari ' + hasil.length + ' data. Persempit dengan pencarian/filter.' : hasil.length + ' data.';
+        }
+
+        function nsEdit(id) {
+            const r = _rawNs.find(x => x.id === id);
+            if (!r) return;
+            const umum = r.jenis === 'Umum', und = r.kegJenis === 'Undangan';
+            Swal.fire({
+                title: 'Edit ' + esc(r.nomor), showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal', focusConfirm: false, width: 560,
+                html: '<div class="text-start" style="font-size:.82rem;">'
+                    + '<label class="form-label mb-0">Tanggal Surat' + (umum ? '' : ' <small class="text-muted">(terkunci untuk nomor ICMB)</small>') + '</label><input type="date" id="nse_tgl" class="form-control form-control-sm mb-2" value="' + esc(r.tanggal) + '"' + (umum ? '' : ' disabled') + '>'
+                    + '<label class="form-label mb-0">Tujuan Surat</label><input id="nse_tujuan" class="form-control form-control-sm mb-2" maxlength="200" value="' + esc(r.tujuan) + '">'
+                    + '<label class="form-label mb-0">Peminta</label><input id="nse_peminta" class="form-control form-control-sm mb-2" maxlength="100" value="' + esc(r.peminta) + '">'
+                    + '<label class="form-label mb-0">Keterangan</label><textarea id="nse_ket" class="form-control form-control-sm mb-2" rows="2" maxlength="500">' + esc(r.keterangan) + '</textarea>'
+                    + '<label class="form-label mb-0">Jenis Kegiatan</label><select id="nse_kj" class="form-select form-select-sm mb-2"><option value="Lainnya"' + (und ? '' : ' selected') + '>Lainnya</option><option value="Undangan"' + (und ? ' selected' : '') + '>Undangan</option></select>'
+                    + '<div id="nse_kwrap" style="display:' + (und ? '' : 'none') + ';"><div class="p-2 rounded" style="background:#f4f7ff;border:1px solid #dbe4ff;">'
+                    + '<label class="form-label mb-0">Nama Kegiatan Undangan <span class="text-danger">*</span></label><input id="nse_kn" class="form-control form-control-sm mb-2" maxlength="200" value="' + esc(r.kegNama) + '">'
+                    + '<div class="row g-2"><div class="col-5"><label class="form-label mb-0">Tanggal <span class="text-danger">*</span></label><input type="date" id="nse_kt" class="form-control form-control-sm" value="' + esc(r.kegTanggal) + '"></div>'
+                    + '<div class="col-3"><label class="form-label mb-0">Mulai <span class="text-danger">*</span></label><input type="time" id="nse_km" class="form-control form-control-sm" value="' + esc(r.kegMulai) + '"></div>'
+                    + '<div class="col-4"><label class="form-label mb-0">Selesai <small class="text-muted">(ops.)</small></label><input type="time" id="nse_ks" class="form-control form-control-sm" value="' + esc(r.kegSelesai) + '"></div></div></div></div></div>',
+                didOpen: function() {
+                    document.getElementById('nse_kj').onchange = function() { document.getElementById('nse_kwrap').style.display = this.value === 'Undangan' ? '' : 'none'; };
+                    hijriPasang('nse_tgl'); hijriPasang('nse_kt');
+                    hijriIsi('nse_tgl', r.hijri && r.hijri.tanggal); hijriIsi('nse_kt', r.hijri && r.hijri.keg_tgl);
+                },
+                preConfirm: function() {
+                    const v = { tanggal: document.getElementById('nse_tgl').value, tujuan: document.getElementById('nse_tujuan').value.trim(), peminta: document.getElementById('nse_peminta').value.trim(), keterangan: document.getElementById('nse_ket').value.trim(),
+                        kegJenis: document.getElementById('nse_kj').value, kegNama: document.getElementById('nse_kn').value.trim(), kegTanggal: document.getElementById('nse_kt').value, kegMulai: document.getElementById('nse_km').value, kegSelesai: document.getElementById('nse_ks').value };
+                    v.hijri = hijriKumpul({ tanggal: 'nse_tgl', keg_tgl: 'nse_kt' });
+                    if (!v.tujuan || !v.peminta) { Swal.showValidationMessage('Tujuan dan peminta wajib diisi.'); return false; }
+                    if (v.kegJenis === 'Undangan' && (!v.kegNama || !v.kegTanggal || !v.kegMulai)) { Swal.showValidationMessage('Untuk undangan, nama, tanggal, dan jam mulai kegiatan wajib diisi.'); return false; }
+                    return v;
+                }
+            }).then(function(res) {
+                if (!res.isConfirmed) return;
+                const kirim = function(payload) {
+                    srv.withSuccessHandler(function(out) {
+                        if (out && out.success) { Swal.fire('Tersimpan', out.message, 'success'); nsMuat(); }
+                        else if (out && out.peringatan) {
+                            Swal.fire({ title: 'Perlu diperiksa', icon: 'warning', showCancelButton: true, confirmButtonText: 'Tetap simpan', cancelButtonText: 'Batal',
+                                html: '<div class="text-start" style="font-size:.85rem;"><ul class="mb-0">' + (out.daftar || []).map(d => '<li>' + esc(d) + '</li>').join('') + '</ul></div>'
+                            }).then(function(x) { if (x.isConfirmed) { payload.abaikanPeringatan = true; kirim(payload); } });
+                        } else Swal.fire('Gagal!', (out && out.message) || 'Gagal menyimpan.', 'error');
+                    }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).updateNomorSurat(id, payload);
+                };
+                kirim(res.value);
+            });
+        }
+
+        function nsUpload(id) {
+            const inp = document.createElement('input');
+            inp.type = 'file'; inp.accept = '.pdf,.doc,.docx';
+            inp.onchange = function() {
+                if (!inp.files || !inp.files[0]) return;
+                nsBacaFile(inp.files[0], function(f) {
+                    if (!f) return;
+                    Swal.fire({ title: 'Mengunggah...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    srv.withSuccessHandler(function(out) {
+                        if (out && out.success) { Swal.fire('Berhasil!', out.message, 'success'); nsMuat(); }
+                        else Swal.fire('Gagal!', (out && out.message) || 'Gagal mengunggah.', 'error');
+                    }).withFailureHandler(function(err) { Swal.fire('Error Server', err.message || err, 'error'); }).uploadFileNomorSurat(id, f);
+                });
+            };
+            inp.click();
+        }
+
+        function nsStatus(id, aksi) {
+            const r = _rawNs.find(x => x.id === id);
+            if (!r) return;
+            const kirim = function(alasan) {
+                srv.withSuccessHandler(function(out) {
+                    if (out && out.success) { Swal.fire('Berhasil', out.message, 'success'); nsMuat(); }
+                    else Swal.fire('Gagal!', (out && out.message) || 'Gagal.', 'error');
+                }).ubahStatusNomorSurat(id, aksi, alasan || '');
+            };
+            if (aksi === 'batal') {
+                Swal.fire({ title: 'Batalkan nomor ini?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Batalkan nomor', cancelButtonText: 'Kembali',
+                    html: '<div style="font-size:.85rem;word-break:break-all;"><b>' + esc(r.nomor) + '</b><br><small class="text-muted">Nomor tetap tercatat dan tidak dipakai ulang.</small></div>',
+                    input: 'text', inputPlaceholder: 'Alasan pembatalan (wajib)', inputAttributes: { maxlength: 200 },
+                    preConfirm: function(v) { if (!String(v || '').trim()) { Swal.showValidationMessage('Alasan pembatalan wajib diisi.'); return false; } return String(v).trim(); }
+                }).then(function(x) { if (x.isConfirmed) kirim(x.value); });
+            } else kirim('');
+        }
+
+        function nsExcel() {
+            eksporExcelUI('nomor', { tahun: document.getElementById('ns_f_tahun').value, jenis: document.getElementById('ns_f_jenis').value, status: document.getElementById('ns_f_status').value, kegiatan: document.getElementById('ns_f_keg').value });
+        }
+</script>

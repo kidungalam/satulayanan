@@ -1,0 +1,689 @@
+<script>
+        // ══════════════════════════════════════
+        // PEMINJAMAN ASET: ajukan / peminjaman saya (ast), antrean petugas (asa), master aset (ask)
+        // ══════════════════════════════════════
+        window.PG_FILTER = window.PG_FILTER || {};
+        window.PG_RENDER = window.PG_RENDER || {};
+        _pages.ast = { data: [], cur: 1, per: 10 };
+        _pages.asa = { data: [], cur: 1, per: 10 };
+        _pages.ask = { data: [], cur: 1, per: 10 };
+        PG_FILTER.ast = function() { return filterAst(); }; PG_RENDER.ast = function(s) { renderTabelAst(s); };
+        PG_FILTER.asa = function() { return filterAsa(); }; PG_RENDER.asa = function(s) { renderTabelAsa(s); };
+        PG_FILTER.ask = function() { return filterAsk(); }; PG_RENDER.ask = function(s) { renderTabelAsk(s); };
+
+        let _astSaya = [], _asaAll = [], _askModel = [], _askUnit = [], _askKategori = [], _astDetailModal = null, _astPemohon = [];
+        const AST_BADGE = { 'Diajukan': 'badge-direncanakan', 'Disetujui': 'badge-online', 'Diserahkan': 'badge-offline', 'Selesai': 'badge-selesai', 'Ditolak': 'badge-batal', 'Dibatalkan': 'badge-batal' };
+        const AST_TAHAP = ['Diajukan', 'Disetujui', 'Diserahkan', 'Selesai'];
+
+        function astEl(id) { return document.getElementById(id); }
+        function astCall(nama) {
+            const args = Array.prototype.slice.call(arguments, 1);
+            return new Promise(function(ok, no) { srv.withSuccessHandler(ok).withFailureHandler(no)[nama].apply(null, args); });
+        }
+        function astHari(plus) {
+            const d = new Date(); d.setDate(d.getDate() + (plus || 0));
+            const p = function(n) { return ('0' + n).slice(-2); };
+            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+        }
+        function astStaf() {
+            if (typeof currentUser !== 'object' || !currentUser) return false;
+            if (typeof isAdminRole === 'function' && isAdminRole(currentUser.role)) return true;
+            return String(currentUser.menuAccess || '').split(',').map(function(s) { return s.trim(); }).indexOf('aset-antrean') !== -1;
+        }
+        function astBadge(t) {
+            const st = t.status;
+            return '<span class="badge-status ' + (AST_BADGE[st] || 'badge-direncanakan') + '">' + esc(st) + '</span>' + (t.terlambat ? ' <span class="badge-status badge-batal">Terlambat</span>' : '');
+        }
+        function astBar(t) {
+            const i = AST_TAHAP.indexOf(t.status), batal = (t.status === 'Ditolak' || t.status === 'Dibatalkan');
+            return '<div style="display:flex;gap:4px;font-size:.68rem;color:#718096;">' + AST_TAHAP.map(function(s, k) {
+                const on = !batal && k <= i, cur = !batal && k === i && s !== 'Selesai';
+                return '<div style="flex:1;text-align:center;"><div style="height:5px;border-radius:3px;background:' + (batal ? '#feb2b2' : (on ? (cur ? '#4c6ef5' : '#38a169') : '#e2e8f0')) + ';margin-bottom:2px;"></div>' + s + '</div>';
+            }).join('') + '</div>';
+        }
+        function astPaketTag(t, daftar) {
+            if (!t.paket) return '';
+            const n = (daftar || []).filter(function(x) { return x.paket === t.paket; }).length;
+            return '<br><span class="ast-paket" title="Diajukan bersamaan dalam satu paket"><i class="bi bi-collection me-1"></i>' + esc(t.paket) + (n > 1 ? ' · ' + n + ' tiket' : '') + '</span>';
+        }
+        function astAsetTeks(t) { return (t.item || []).map(function(x) { return esc(x.n) + ' ×' + esc(x.q); }).join(', '); }
+        function astUnduhB64(r) { if (typeof ekpUnduh === 'function') ekpUnduh(r.nama, r.mime, r.b64); }
+
+        // ══════════ AJUKAN ══════════
+        function initAsetPinjam() {
+            astEl('ast_blok_staf').style.display = astStaf() ? '' : 'none';
+            if (astStaf()) astMuatPemohon();
+            astIdSendiri();
+            if (!_astBlok.length) astTambahBlok(); else astMuatKatalog();
+            astMuatSaya();
+        }
+        function astTab(n) {
+            astEl('ast_pane_aju').style.display = n === 'aju' ? '' : 'none';
+            astEl('ast_pane_saya').style.display = n === 'saya' ? '' : 'none';
+            astEl('ast_tab_aju').classList.toggle('active', n === 'aju');
+            astEl('ast_tab_saya').classList.toggle('active', n === 'saya');
+            if (n === 'saya') astMuatSaya();
+        }
+        function astIdSendiri() {
+            const u = (typeof currentUser === 'object' && currentUser) || {};
+            astEl('ast_id_nama').value = u.nama || ''; astEl('ast_id_email').value = u.email || '';
+            astEl('ast_id_nama').readOnly = true; astEl('ast_id_email').readOnly = true; astEl('ast_id_jenis_box').style.display = 'none';
+        }
+        function astMuatPemohon() {
+            const info = astEl('ast_an_info'), sel = astEl('ast_an_sel');
+            if (_astPemohon.length && sel.options.length > 2) return;
+            if (info) { info.style.color = ''; info.textContent = 'Memuat daftar akun dan pegawai...'; }
+            let selesai = false;
+            const tunggu = setTimeout(function() { if (!selesai && info) { info.style.color = '#b42318'; info.innerHTML = 'Memuat terlalu lama. <a href="#" onclick="astMuatPemohon();return false;">Coba lagi</a>'; } }, 20000);
+            srv.withSuccessHandler(function(l) {
+                selesai = true; clearTimeout(tunggu);
+                _astPemohon = Array.isArray(l) ? l : [];
+                const cur = sel.value;
+                sel.innerHTML = '<option value="">Diri sendiri</option>' + _astPemohon.map(function(u, i) { return '<option value="' + i + '">' + esc(u.nama) + ' · ' + esc(u.sumber) + (u.email ? ' (' + esc(u.email) + ')' : '') + '</option>'; }).join('') + '<option value="__manual__">Orang lain (isi manual)</option>';
+                sel.value = cur && sel.querySelector('option[value="' + cur + '"]') ? cur : '';
+                try {
+                    if (!sel.classList.contains('select2-hidden-accessible')) $('#ast_an_sel').select2({ width: '100%', placeholder: 'Cari nama pemohon...' }).on('change', astAnGanti);
+                    else $('#ast_an_sel').trigger('change.select2');
+                } catch (e) { console.error('select2 pemohon:', e); }
+                if (info) info.textContent = _astPemohon.length + ' nama tersedia (akun dan sheet Pegawai).';
+            }).withFailureHandler(function(e) {
+                selesai = true; clearTimeout(tunggu);
+                if (info) { info.style.color = '#b42318'; info.innerHTML = 'Gagal memuat daftar: ' + esc((e && e.message) || e) + ' <a href="#" onclick="astMuatPemohon();return false;">Coba lagi</a>'; }
+            }).asetDaftarPemohon();
+        }
+        function astAnGanti() {
+            const v = astEl('ast_an_sel').value;
+            if (!v) { astIdSendiri(); astEl('ast_id_hp').value = ''; return; }
+            astEl('ast_id_nama').readOnly = false; astEl('ast_id_email').readOnly = false; astEl('ast_id_jenis_box').style.display = '';
+            if (v === '__manual__') { astEl('ast_id_nama').value = ''; astEl('ast_id_email').value = ''; astEl('ast_id_hp').value = ''; astEl('ast_id_jenis').value = ''; return; }
+            const u = _astPemohon[parseInt(v, 10)] || {};
+            astEl('ast_id_nama').value = u.nama || ''; astEl('ast_id_email').value = u.email || ''; astEl('ast_id_hp').value = u.telpon || ''; astEl('ast_id_jenis').value = u.jenis || '';
+        }
+
+        let _astBlok = [], _astBlokSeq = 0, _astFilterKatB = {};
+        function astTipeLabel(t) { return t === 'Dokumen' ? 'Kelompok arsip' : t; }
+        function astB(k) { return _astBlok.filter(function(b) { return b.k === k; })[0]; }
+        function astBlokNomori() {
+            _astBlok.forEach(function(b, i) { const el = astEl('ast_bno_' + b.k); if (el) el.textContent = 'Kebutuhan ' + (i + 1); const x = astEl('ast_bhapus_' + b.k); if (x) x.style.display = _astBlok.length > 1 ? '' : 'none'; });
+            const t = astEl('ast_btn_tambah'); if (t) t.style.display = _astBlok.length >= 6 ? 'none' : '';
+        }
+        function astTambahBlok() {
+            if (_astBlok.length >= 6) return Swal.fire('Perhatian', 'Maksimal 6 kebutuhan dalam satu pengajuan.', 'info');
+            const k = ++_astBlokSeq;
+            _astBlok.push({ k: k, kat: [], pilih: {} });
+            astEl('ast_bloks').insertAdjacentHTML('beforeend',
+                '<div class="custom-card p-4 mb-3 ast-blok" id="ast_blok_' + k + '">' +
+                '<div class="d-flex justify-content-between align-items-center mb-3"><h6 class="fw-bold m-0" style="font-size:.88rem;"><i class="bi bi-calendar-range text-primary me-1"></i><span id="ast_bno_' + k + '">Kebutuhan</span></h6>' +
+                '<button type="button" class="btn btn-sm btn-outline-danger" id="ast_bhapus_' + k + '" onclick="astHapusBlok(' + k + ')"><i class="bi bi-x-lg me-1"></i>Hapus kebutuhan</button></div>' +
+                '<div class="row g-3">' +
+                '<div class="col-6 col-md-3"><label class="form-label">Tanggal ambil</label><input type="date" id="ast_ambil_' + k + '" class="form-control" value="' + astHari(1) + '" onchange="astMuatKatalog(' + k + ')"></div>' +
+                '<div class="col-6 col-md-3"><label class="form-label">Tanggal kembali</label><input type="date" id="ast_kembali_' + k + '" class="form-control" value="' + astHari(2) + '" onchange="astMuatKatalog(' + k + ')"></div>' +
+                '<div class="col-md-6"><label class="form-label">Keperluan</label><input type="text" id="ast_kep_' + k + '" class="form-control" maxlength="300" placeholder="Contoh: dokumentasi seminar nasional"></div>' +
+                '<div class="col-12"><label class="form-label">Tempat kegiatan <small class="text-muted fw-normal">(wajib untuk peminjaman barang)</small></label><input type="text" id="ast_tempat_' + k + '" class="form-control" maxlength="150" placeholder="Contoh: Aula Gedung FK, lantai 3"></div></div>' +
+                '<div class="text-muted mt-2" style="font-size:.75rem;">Ketersediaan mengikuti tanggal kebutuhan ini.</div>' +
+                '<div id="ast_katalog_' + k + '"><div class="text-center text-muted py-4">Memuat katalog...</div></div></div>');
+            astBlokNomori(); astMuatKatalog(k);
+            return k;
+        }
+        function astHapusBlok(k) {
+            if (_astBlok.length <= 1) return;
+            _astBlok = _astBlok.filter(function(b) { return b.k !== k; });
+            const el = astEl('ast_blok_' + k); if (el) el.remove();
+            astBlokNomori();
+        }
+        function astResetBlok() {
+            _astBlok = []; astEl('ast_bloks').innerHTML = ''; astTambahBlok();
+        }
+        function astKumpulState(k) {
+            const b = astB(k); if (!b) return;
+            b.kat.forEach(function(m) {
+                const s = b.pilih[m.id] || (b.pilih[m.id] = { q: 0, u: [], isian: {} });
+                if (m.tipe === 'Dokumen') s.u = Array.prototype.map.call(document.querySelectorAll('input[name="ast_u_' + k + '_' + m.id + '"]:checked'), function(x) { return x.value; });
+                else { const q = astEl('ast_q_' + k + '_' + m.id); if (q) s.q = parseInt(q.value, 10) || 0; }
+                m.isian.forEach(function(f) { const el = astEl('ast_i_' + k + '_' + m.id + '_' + f.key); if (el) s.isian[f.key] = el.type === 'checkbox' ? (el.checked ? 'Ya' : 'Tidak') : el.value; });
+            });
+        }
+        function astMuatKatalog(k) {
+            if (k === undefined) { _astBlok.forEach(function(b) { astMuatKatalog(b.k); }); return; }
+            const b = astB(k); if (!b) return;
+            const a = astEl('ast_ambil_' + k).value, e = astEl('ast_kembali_' + k).value;
+            astKumpulState(k);
+            srv.withSuccessHandler(function(list) {
+                if (!astB(k)) return;
+                b.kat = Array.isArray(list) ? list : [];
+                astRenderKatalog(k);
+            }).withFailureHandler(function(err) { const box = astEl('ast_katalog_' + k); if (box) box.innerHTML = '<div class="text-danger py-3">' + esc(err.message || err) + '</div>'; }).asetKatalog(a, e);
+        }
+        function astIsianHtml(k, m, s) {
+            return m.isian.map(function(f) {
+                const id = 'ast_i_' + k + '_' + m.id + '_' + f.key, v = (s.isian || {})[f.key] || '';
+                let inp;
+                if (f.tipe === 'pilihan') inp = '<select id="' + id + '" class="form-select form-select-sm"><option value="">-</option>' + (f.opsi || []).map(function(o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+                else if (f.tipe === 'yatidak') inp = '<input type="checkbox" id="' + id + '" ' + (v === 'Ya' ? 'checked' : '') + '>';
+                else inp = '<input type="' + (f.tipe === 'angka' ? 'number' : (f.tipe === 'tanggal' ? 'date' : 'text')) + '" id="' + id + '" class="form-control form-control-sm" value="' + esc(v) + '" maxlength="300">';
+                return '<div class="col-md-6"><label class="form-label" style="font-size:.78rem;">' + esc(f.label) + (f.wajib ? ' <span class="text-danger">*</span>' : '') + '</label>' + inp + '</div>';
+            }).join('');
+        }
+        function astRenderKatalog(k) {
+            const b = astB(k), box = astEl('ast_katalog_' + k); if (!b || !box) return;
+            const kat = b.kat;
+            if (!kat.length) { box.innerHTML = '<div class="p-3 text-center text-muted">Belum ada aset yang bisa dipinjam.</div>'; return; }
+            const kats = []; kat.forEach(function(m) { const c = m.kategori || astTipeLabel(m.tipe); if (kats.indexOf(c) === -1) kats.push(c); });
+            if (b.filter && kats.indexOf(b.filter) === -1) b.filter = '';
+            const chip = function(c, label) { return '<button type="button" class="ast-chip' + ((b.filter || '') === c ? ' on' : '') + '" data-v="' + esc(c) + '" onclick="astFilterKat(' + k + ',' + jsArg(c) + ')">' + esc(label) + '</button>'; };
+            let h = '<div class="ast-kat">' +
+                '<div class="ast-kat-bar"><div class="ast-kat-cari"><i class="bi bi-search"></i><input type="text" id="ast_kat_q_' + k + '" placeholder="Cari aset" oninput="astTerapFilter(' + k + ')" autocomplete="off"></div>' +
+                '<div class="ast-chips">' + chip('', 'Semua') + kats.map(function(c) { return chip(c, c); }).join('') + '</div></div>' +
+                '<div class="ast-row ast-head"><div>Aset</div><div class="c">Tersedia</div><div class="c">Maks</div><div class="c">Jumlah</div></div>';
+            h += kat.map(function(m) {
+                const s = b.pilih[m.id] || { q: 0, u: [], isian: {} }, dok = m.tipe === 'Dokumen', habis = m.tipe === 'Barang' && m.sisa < 1, key = k + '_' + m.id;
+                const kt = m.kategori || astTipeLabel(m.tipe);
+                const tersedia = dok ? (m.unit || []).filter(function(u) { return u.bebas; }).length + ' / ' + (m.unit || []).length : m.sisa + ' / ' + m.total;
+                let ctl;
+                if (!m.boleh) ctl = '<span class="ast-info"><i class="bi bi-lock me-1"></i>Khusus ' + esc(m.pemohon.join(' / ')) + '</span>';
+                else if (dok) ctl = '<button type="button" class="ast-btn" id="ast_dbtn_' + key + '" onclick="astBukaArsip(' + k + ',' + jsArg(m.id) + ')"><i class="bi bi-folder2-open me-1"></i><span>Pilih arsip</span></button>';
+                else if (habis) ctl = '<span class="badge-status badge-batal">Habis</span>';
+                else ctl = '<div class="ast-step"><button type="button" aria-label="Kurangi" onclick="astStep(' + k + ',' + jsArg(m.id) + ',-1)">−</button><input type="number" id="ast_q_' + key + '" min="0" max="' + m.sisa + '" value="' + (s.q || 0) + '" oninput="astStepBersih(' + k + ',' + jsArg(m.id) + ')"><button type="button" aria-label="Tambah" onclick="astStep(' + k + ',' + jsArg(m.id) + ',1)">+</button></div>';
+                const arsip = dok && m.boleh ? '<div class="ast-sub" id="ast_arsip_' + key + '" style="display:none;">' + (m.unit || []).map(function(u) {
+                    return '<label class="ast-arsip' + (u.bebas ? '' : ' off') + '"><input type="checkbox" name="ast_u_' + key + '" value="' + esc(u.kode) + '" ' + (u.bebas ? '' : 'disabled') + ' ' + ((s.u || []).indexOf(u.kode) !== -1 ? 'checked' : '') + ' onchange="astToggleIsian(' + k + ',' + jsArg(m.id) + ')"><span><b>' + esc(u.kode) + '</b> · ' + esc(u.nama) + (u.tahun ? ' (' + esc(u.tahun) + ')' : '') + (u.akses === 'Terbatas' ? ' <span class="badge-status badge-offline">Terbatas</span>' : '') + (u.bebas ? '' : ' <small class="text-danger">sedang dipinjam</small>') + (u.lokasi ? '<br><small class="text-muted">' + esc(u.lokasi) + '</small>' : '') + '</span></label>';
+                }).join('') + ((m.unit || []).length ? '' : '<div class="text-muted" style="font-size:.8rem;">Belum ada arsip terdaftar.</div>') + '</div>' : '';
+                const isian = astIsianHtml(k, m, s);
+                return '<div class="ast-item" id="ast_card_' + key + '" data-kat="' + esc(kt) + '" data-cari="' + esc((m.nama + ' ' + kt + ' ' + (m.deskripsi || '')).toLowerCase()) + '">' +
+                    '<div class="ast-row"><div class="ast-nama"><b>' + esc(m.nama) + '</b> <span class="ast-kat-tag">' + esc(kt) + '</span>' +
+                    '<div class="ast-meta">' + (m.deskripsi ? esc(m.deskripsi) + ' · ' : '') + (m.setuju ? 'perlu persetujuan' : 'langsung disetujui') + (m.jaminan ? ' · jaminan: ' + esc(m.jaminan) : '') + '</div></div>' +
+                    '<div class="c ast-num" data-l="Tersedia">' + esc(tersedia) + '</div><div class="c ast-num" data-l="Maks">' + esc(m.maks) + ' hari</div><div class="c" data-l="Jumlah">' + ctl + '</div></div>' +
+                    arsip + (isian && m.boleh ? '<div class="ast-sub"><div class="row g-2" id="ast_is_' + key + '" style="display:none;">' + isian + '</div></div>' : '') + '</div>';
+            }).join('');
+            h += '<div class="ast-kosong" id="ast_kat_kosong_' + k + '" style="display:none;">Tidak ada aset yang cocok.</div>' +
+                '<div class="ast-ringkas" id="ast_ringkas_' + k + '"></div></div>';
+            box.innerHTML = h;
+            kat.forEach(function(m) { astToggleIsian(k, m.id); if (m.tipe === 'Dokumen' && ((b.pilih[m.id] || {}).u || []).length) astBukaArsip(k, m.id, true); });
+            astTerapFilter(k); astRingkas(k);
+        }
+        function astFilterKat(k, c) {
+            const b = astB(k); if (!b) return;
+            b.filter = c;
+            document.querySelectorAll('#ast_blok_' + k + ' .ast-chip').forEach(function(x) { x.classList.toggle('on', x.getAttribute('data-v') === c); });
+            astTerapFilter(k);
+        }
+        function astTerapFilter(k) {
+            const b = astB(k); if (!b) return;
+            const q = ((astEl('ast_kat_q_' + k) || {}).value || '').trim().toLowerCase();
+            let n = 0;
+            document.querySelectorAll('#ast_blok_' + k + ' .ast-item').forEach(function(el) {
+                const ok = (!b.filter || el.dataset.kat === b.filter) && (!q || el.dataset.cari.indexOf(q) !== -1);
+                el.style.display = ok ? '' : 'none'; if (ok) n++;
+            });
+            const kos = astEl('ast_kat_kosong_' + k); if (kos) kos.style.display = n ? 'none' : '';
+        }
+        function astStep(k, id, d) {
+            const el = astEl('ast_q_' + k + '_' + id); if (!el) return;
+            const mx = parseInt(el.max, 10) || 0, v = Math.max(0, Math.min(mx, (parseInt(el.value, 10) || 0) + d));
+            el.value = v; astToggleIsian(k, id);
+        }
+        function astStepBersih(k, id) {
+            const el = astEl('ast_q_' + k + '_' + id); if (!el) return;
+            const mx = parseInt(el.max, 10) || 0; let v = parseInt(el.value, 10); if (isNaN(v) || v < 0) v = 0; if (v > mx) v = mx;
+            if (String(el.value) !== String(v)) el.value = v;
+            astToggleIsian(k, id);
+        }
+        function astBukaArsip(k, id, tetap) {
+            const p = astEl('ast_arsip_' + k + '_' + id); if (!p) return;
+            p.style.display = (tetap || p.style.display === 'none') ? '' : 'none';
+        }
+        function astRingkas(k) {
+            const b = astB(k), el = astEl('ast_ringkas_' + k); if (!b || !el) return;
+            const bagian = [];
+            b.kat.forEach(function(m) {
+                let n;
+                if (m.tipe === 'Dokumen') { n = document.querySelectorAll('input[name="ast_u_' + k + '_' + m.id + '"]:checked').length; const x = astEl('ast_dbtn_' + k + '_' + m.id); if (x) { x.classList.toggle('on', n > 0); x.querySelector('span').textContent = n ? n + ' arsip dipilih' : 'Pilih arsip'; } }
+                else n = parseInt((astEl('ast_q_' + k + '_' + m.id) || {}).value, 10) || 0;
+                if (n > 0) bagian.push(esc(m.nama) + ' × ' + n);
+                const row = astEl('ast_card_' + k + '_' + m.id); if (row) row.classList.toggle('dipilih', n > 0);
+            });
+            el.innerHTML = bagian.length ? '<i class="bi bi-check2-circle me-1"></i><b>Dipilih:</b> ' + bagian.join(', ') : '<span class="text-muted">Belum ada aset dipilih. Atur jumlah atau pilih arsip pada daftar di atas.</span>';
+        }
+        function astToggleIsian(k, id) {
+            astRingkas(k);
+            const b = astB(k); if (!b) return;
+            const m = b.kat.filter(function(x) { return x.id === id; })[0], box = astEl('ast_is_' + k + '_' + id);
+            if (!m || !box) return;
+            let pilih;
+            if (m.tipe === 'Dokumen') pilih = document.querySelectorAll('input[name="ast_u_' + k + '_' + id + '"]:checked').length > 0;
+            else pilih = (parseInt((astEl('ast_q_' + k + '_' + id) || {}).value, 10) || 0) > 0;
+            box.style.display = pilih ? '' : 'none';
+        }
+        function astKosongkan() {
+            astResetBlok();
+            astEl('ast_an_sel').value = ''; try { $('#ast_an_sel').trigger('change.select2'); } catch (e) {} astAnGanti(); astEl('ast_foto').value = ''; astEl('ast_lsetuju').checked = false; astEl('ast_lserah').checked = false;
+        }
+        function astKirim() {
+            const kebutuhan = [], ringkas = [];
+            for (let n = 0; n < _astBlok.length; n++) {
+                const b = _astBlok[n], k = b.k, label = _astBlok.length > 1 ? 'Kebutuhan ' + (n + 1) + ': ' : '';
+                astKumpulState(k);
+                const items = [], isian = {};
+                b.kat.forEach(function(m) {
+                    const s = b.pilih[m.id]; if (!s) return;
+                    if (m.tipe === 'Dokumen' ? (s.u || []).length : s.q > 0) { items.push({ m: m.id, q: s.q, u: s.u || [] }); isian[m.id] = s.isian || {}; }
+                });
+                if (!items.length) return Swal.fire('Perhatian', label + 'pilih minimal satu aset.', 'warning');
+                if (!astEl('ast_kep_' + k).value.trim()) return Swal.fire('Perhatian', label + 'keperluan wajib diisi.', 'warning');
+                const adaBarang = items.some(function(it) { const m = b.kat.filter(function(x) { return x.id === it.m; })[0]; return m && m.tipe !== 'Dokumen'; });
+                if (adaBarang && !astEl('ast_tempat_' + k).value.trim()) return Swal.fire('Perhatian', label + 'tempat kegiatan wajib diisi untuk peminjaman barang.', 'warning');
+                const tA = astEl('ast_ambil_' + k).value, tB = astEl('ast_kembali_' + k).value;
+                if (!tA || !tB) return Swal.fire('Perhatian', label + 'tanggal ambil dan kembali wajib diisi.', 'warning');
+                kebutuhan.push({ tglAmbil: tA, tglKembali: tB, keperluan: astEl('ast_kep_' + k).value.trim(), tempat: astEl('ast_tempat_' + k).value.trim(), items: items, isian: isian });
+                ringkas.push('<div class="mb-2">' + (_astBlok.length > 1 ? '<b>Kebutuhan ' + (n + 1) + '</b> · ' : '') + esc(astEl('ast_kep_' + k).value.trim()) + '<br>' + items.map(function(it) { const m = b.kat.filter(function(x) { return x.id === it.m; })[0]; return esc(m.nama) + ' ×' + esc(m.tipe === 'Dokumen' ? it.u.length : it.q); }).join(', ') + '<br><span class="text-muted">' + esc(tA) + ' s.d. ' + esc(tB) + '</span></div>');
+            }
+            if (!/^[0-9+()\-\s]{6,20}$/.test(astEl('ast_id_hp').value.trim())) return Swal.fire('Perhatian', 'Nomor HP pemohon wajib diisi (6 sampai 20 digit).', 'warning');
+            const foto = (astEl('ast_foto').files || [])[0];
+            if (foto && foto.size > 5 * 1024 * 1024) return Swal.fire('Perhatian', 'Foto jaminan maksimal 5 MB.', 'warning');
+            const p = { kontak: astEl('ast_id_hp').value.trim(), kebutuhan: kebutuhan };
+            const an = astEl('ast_an_sel').value;
+            if (astStaf() && an) p.atasNama = { nama: astEl('ast_id_nama').value.trim(), email: astEl('ast_id_email').value.trim(), kontak: astEl('ast_id_hp').value.trim(), jenis: astEl('ast_id_jenis').value };
+            if (astStaf()) { p.langsungSetujui = astEl('ast_lsetuju').checked; p.langsungSerahkan = astEl('ast_lserah').checked; }
+            Swal.fire({ title: kebutuhan.length > 1 ? 'Kirim ' + kebutuhan.length + ' pengajuan?' : 'Kirim pengajuan?', icon: 'question', html: '<div class="text-start" style="font-size:.88rem;">' + ringkas.join('') + (kebutuhan.length > 1 ? '<div class="text-muted" style="font-size:.78rem;">Tiap kebutuhan menjadi satu tiket sendiri dengan satu paket yang sama.</div>' : '') + '</div>', showCancelButton: true, confirmButtonText: 'Ya, kirim', cancelButtonText: 'Batal' }).then(function(r) {
+                if (!r.isConfirmed) return;
+                const btn = astEl('ast_btn_aju'); btn.disabled = true;
+                srv.withSuccessHandler(function(res) {
+                    btn.disabled = false;
+                    if (res && res.success) { astSelesaiKirim(res, foto); }
+                    else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat mengirim.', 'error');
+                }).withFailureHandler(function(err) { btn.disabled = false; Swal.fire('Error Server', err.message || err, 'error'); }).asetAjukanPaket(p);
+            });
+        }
+        function astBaca(file) {
+            return new Promise(function(ok, no) { const fr = new FileReader(); fr.onload = function() { ok(String(fr.result).split(',')[1] || ''); }; fr.onerror = function() { no(new Error('Gagal membaca foto.')); }; fr.readAsDataURL(file); });
+        }
+        function astUnggahFoto(nomor, file) {
+            return astBaca(file).then(function(b64) { return astCall('asetUnggahJaminan', nomor, file.name, file.type || '', b64); });
+        }
+        function astSelesaiKirim(res, foto) {
+            const akhir = function(ekstra) {
+                Swal.fire({ title: 'Berhasil!', icon: ekstra ? 'warning' : 'success', html: esc(res.message) + (ekstra ? '<div class="text-danger mt-2" style="font-size:.85rem;">' + esc(ekstra) + '</div>' : '') });
+                astResetBlok(); astEl('ast_foto').value = ''; astTab('saya');
+            };
+            if (!foto) return akhir('');
+            const daftar = res.nomorList || [res.nomor], gagal = [];
+            daftar.reduce(function(rantai, no) {
+                return rantai.then(function() { return astUnggahFoto(no, foto).then(function(r) { if (!(r && r.success)) gagal.push(no); }).catch(function() { gagal.push(no); }); });
+            }, Promise.resolve()).then(function() { akhir(gagal.length ? 'Foto jaminan gagal diunggah untuk ' + gagal.join(', ') + '. Unggah ulang dari detail tiket.' : ''); });
+        }
+
+        // ══════════ PEMINJAMAN SAYA ══════════
+        function astMuatSaya() {
+            srv.withSuccessHandler(function(l) { _astSaya = Array.isArray(l) ? l : []; setData('ast', _astSaya); renderPage('ast'); })
+                .withFailureHandler(function(err) { astEl('ast-tbody').innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">' + esc(err.message || err) + '</td></tr>'; }).asetSaya();
+        }
+        function filterAst() {
+            const q = (astEl('ast_cari').value || '').trim().toLowerCase(), s = astEl('ast_f_status').value;
+            return _astSaya.filter(function(t) {
+                if (s && t.status !== s) return false;
+                if (q && (t.nomor + ' ' + astAsetTeks(t) + ' ' + t.keperluan).toLowerCase().indexOf(q) === -1) return false;
+                return true;
+            });
+        }
+        function renderTabelAst(rows) {
+            const tb = astEl('ast-tbody');
+            if (!rows.length) { tb.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Belum ada peminjaman.</td></tr>'; return; }
+            tb.innerHTML = rows.map(function(t) {
+                let aksi = '<button class="btn btn-xs btn-outline-primary" onclick="astBuka(' + jsArg(t.nomor) + ',\'saya\')" title="Detail dan progres" aria-label="Detail"><i class="bi bi-eye"></i></button> ';
+                if (t.status === 'Diajukan' || t.status === 'Disetujui') aksi += '<button class="btn btn-xs btn-outline-danger" onclick="astBatal(' + jsArg(t.nomor) + ')" title="Batalkan" aria-label="Batalkan"><i class="bi bi-x-circle"></i></button> ';
+                if (t.status === 'Selesai') aksi += '<button class="btn btn-xs btn-outline-success" onclick="astBukti(' + jsArg(t.nomor) + ',\'selesai\')" title="Bukti selesai (PDF)" aria-label="Bukti selesai"><i class="bi bi-file-earmark-pdf"></i></button>';
+                return '<tr><td class="text-center" style="font-size:.76rem;">' + esc(t.nomor) + astPaketTag(t, _astSaya) + '</td><td>' + astAsetTeks(t) + '<br><small class="text-muted">' + esc(t.keperluan) + '</small><div class="mt-1" style="max-width:340px;">' + astBar(t) + '</div></td>' +
+                    '<td class="text-center">' + esc(t.ambil) + '<br><small class="text-muted">s.d. ' + esc(t.kembali) + '</small></td><td class="text-center">' + astBadge(t) + '</td><td class="text-center" style="white-space:nowrap;">' + aksi + '</td></tr>';
+            }).join('');
+        }
+
+        // ══════════ DETAIL (dipakai pemohon dan petugas) ══════════
+        function astModal() { if (!_astDetailModal) _astDetailModal = new bootstrap.Modal(astEl('modalAset'), { focus: false }); return _astDetailModal; }   // focus:false agar kotak isian SweetAlert di atas modal ini bisa diketik
+        function astCari(nomor) { return _asaAll.filter(function(x) { return x.nomor === nomor; })[0] || _astSaya.filter(function(x) { return x.nomor === nomor; })[0]; }
+        function astBuka(nomor, mode) { const t = astCari(nomor); if (t) { astIsiDetail(t, mode); astModal().show(); } }
+        function astIsiDetail(t, mode) {
+            const r = function(a, b) { return b ? '<tr><td class="text-muted" style="width:32%;font-size:.82rem;">' + esc(a) + '</td><td style="font-size:.86rem;">' + b + '</td></tr>' : ''; };
+            astEl('asd_judul').textContent = t.nomor;
+            const item = (t.item || []).map(function(x) { return esc(x.n) + ' ×' + esc(x.q) + ((x.u || []).length ? ' <small class="text-muted">[' + x.u.map(esc).join(', ') + ']</small>' : ''); }).join('<br>');
+            const isian = Object.keys(t.isian || {}).map(function(mid) { return Object.keys(t.isian[mid]).map(function(k) { return esc(k) + ': ' + esc(t.isian[mid][k]); }).join(', '); }).join('<br>');
+            const tl = (t.riwayat || []).slice().reverse().map(function(h) {
+                return '<li style="position:relative;padding:0 0 12px 22px;font-size:.82rem;"><span style="position:absolute;left:0;top:4px;width:10px;height:10px;border-radius:50%;background:#4c6ef5;"></span><b>' + esc(h.aksi) + '</b> <span class="text-muted">· ' + esc(h.w) + ' · ' + esc(h.oleh) + '</span>' + (h.cat ? '<div class="text-muted">' + esc(h.cat) + '</div>' : '') + '</li>';
+            }).join('');
+            astEl('asd_body').innerHTML = '<div class="mb-3">' + astBar(t) + '</div><div class="mb-2">' + astBadge(t) + (t.bypass ? ' <span class="badge-status badge-offline">Bypass admin</span>' : '') + '</div>' +
+                '<table class="w-100 mb-3">' + r('Pemohon', esc(t.nama) + (t.jenis ? ' (' + esc(t.jenis) + ')' : '') + (t.email ? '<br><small class="text-muted">' + esc(t.email) + '</small>' : '') + (t.kontak ? '<br><small class="text-muted">' + esc(t.kontak) + '</small>' : '')) + r('Tempat kegiatan', esc(t.tempat)) +
+                r('Aset', item) + r('Periode', esc(t.ambil) + ' s.d. ' + esc(t.kembali)) + r('Keperluan', esc(t.keperluan)) + r('Isian tambahan', isian) + r('Jaminan', esc(t.jaminan) + (t.adaFoto ? ' <button class="btn btn-xs btn-outline-primary ms-1" onclick="astLihatFoto(' + jsArg(t.nomor) + ')"><i class="bi bi-image me-1"></i>Lihat foto</button>' : '')) + r('Kondisi awal', esc(t.kondAwal)) +
+                r('Alasan', esc(t.alasan)) + r('Catatan', esc(t.catatan)) + '</table>' +
+                '<div class="fw-bold mb-2" style="font-size:.84rem;">Riwayat</div><ul style="list-style:none;padding:0;margin:0;border-left:1px solid #cbd5e0;margin-left:4px;">' + tl + '</ul>';
+            let f = '';
+            if (mode === 'antrean') {
+                if (t.status === 'Diajukan') f += '<button class="btn btn-sm btn-success" onclick="asaSetuju(' + jsArg(t.nomor) + ')"><i class="bi bi-check2-circle me-1"></i>Setujui</button><button class="btn btn-sm btn-outline-danger" onclick="asaTolak(' + jsArg(t.nomor) + ')"><i class="bi bi-x-circle me-1"></i>Tolak</button>';
+                if (t.status === 'Disetujui') f += '<button class="btn btn-sm btn-gradient" onclick="asaSerah(' + jsArg(t.nomor) + ')"><i class="bi bi-box-arrow-up-right me-1"></i>Serahkan</button>';
+                if (t.status === 'Diserahkan') f += '<button class="btn btn-sm btn-gradient" onclick="asaKembali(' + jsArg(t.nomor) + ')"><i class="bi bi-box-arrow-in-down-left me-1"></i>Terima kembali</button>';
+                if (t.status === 'Disetujui' || t.status === 'Diserahkan') f += '<button class="btn btn-sm btn-outline-secondary" onclick="asaTgl(' + jsArg(t.nomor) + ')"><i class="bi bi-calendar-event me-1"></i>Ubah tgl kembali</button>';
+                if (t.status === 'Diajukan' || t.status === 'Disetujui') f += '<button class="btn btn-sm btn-outline-danger" onclick="astBatal(' + jsArg(t.nomor) + ')">Batalkan</button>';
+            }
+            if (t.status === 'Diajukan' || t.status === 'Disetujui' || t.status === 'Diserahkan') f += '<button class="btn btn-sm btn-outline-secondary" onclick="astPilihFoto(' + jsArg(t.nomor) + ')"><i class="bi bi-camera me-1"></i>' + (t.adaFoto ? 'Ganti' : 'Unggah') + ' foto jaminan</button>';
+            if (t.serahW) f += '<button class="btn btn-sm btn-outline-secondary" onclick="astBukti(' + jsArg(t.nomor) + ',\'serah\')"><i class="bi bi-file-earmark-pdf me-1"></i>BA serah terima</button>';
+            if (t.status === 'Selesai') f += '<button class="btn btn-sm btn-outline-success" onclick="astBukti(' + jsArg(t.nomor) + ',\'selesai\')"><i class="bi bi-file-earmark-pdf me-1"></i>Bukti selesai</button>';
+            f += '<button class="btn btn-sm btn-outline-secondary ms-auto" data-bs-dismiss="modal">Tutup</button>';
+            astEl('asd_foot').innerHTML = f;
+        }
+        function astLihatFoto(nomor) {
+            Swal.fire({ title: 'Memuat foto...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+            astCall('asetAmbilJaminan', nomor).then(function(r) {
+                if (r && r.success) Swal.fire({ title: 'Foto jaminan ' + nomor, html: '<img alt="Foto jaminan" style="max-width:100%;max-height:70vh;border-radius:8px;" src="data:' + esc(r.mime) + ';base64,' + r.b64 + '">', width: 640, confirmButtonText: 'Tutup' });
+                else Swal.fire('Gagal!', (r && r.message) || 'Tidak dapat membuka foto.', 'error');
+            }).catch(function(e) { Swal.fire('Error Server', e.message || e, 'error'); });
+        }
+        function astPilihFoto(nomor) {
+            const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/jpeg,image/png,image/webp';
+            inp.onchange = function() {
+                const f = inp.files && inp.files[0]; if (!f) return;
+                if (f.size > 5 * 1024 * 1024) return Swal.fire('Perhatian', 'Foto maksimal 5 MB.', 'warning');
+                Swal.fire({ title: 'Mengunggah foto...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+                astUnggahFoto(nomor, f).then(function(r) { Swal.close(); if (r && r.success) astHasil(r, nomor, astStaf() ? 'antrean' : 'saya', false); else Swal.fire('Gagal!', (r && r.message) || 'Tidak dapat mengunggah.', 'error'); })
+                    .catch(function(e) { Swal.close(); Swal.fire('Error Server', e.message || e, 'error'); });
+            };
+            inp.click();
+        }
+        function astSegarkan(res, nomor, mode) {
+            const selesai = function() { const t = astCari(nomor); if (t) { astIsiDetail(t, mode); } };
+            return Promise.all([mode === 'antrean' || astStaf() ? astCall('asetAntrean').then(function(l) { _asaAll = l; setData('asa', l); asaRingkas(); renderPage('asa'); }).catch(function() {}) : Promise.resolve(),
+                astCall('asetSaya').then(function(l) { _astSaya = l; setData('ast', l); renderPage('ast'); }).catch(function() {})]).then(selesai);
+        }
+        function astHasil(res, nomor, mode, tutup) {
+            if (res && res.success) { Swal.fire({ title: 'Berhasil', text: res.message, icon: 'success', timer: 1600, showConfirmButton: false }); astSegarkan(res, nomor, mode); if (tutup) astModal().hide(); }
+            else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat memproses.', 'error');
+        }
+        function astBatal(nomor) {
+            Swal.fire({ title: 'Batalkan peminjaman?', input: 'text', inputLabel: 'Alasan pembatalan', inputAttributes: { maxlength: 300 }, showCancelButton: true, confirmButtonText: 'Batalkan', cancelButtonText: 'Kembali', confirmButtonColor: '#e53e3e',
+                inputValidator: function(v) { if (!String(v || '').trim()) return 'Alasan wajib diisi.'; } }).then(function(r) {
+                if (!r.isConfirmed) return;
+                astCall('asetBatal', nomor, r.value).then(function(res) { astHasil(res, nomor, astStaf() ? 'antrean' : 'saya', false); }).catch(function(e) { Swal.fire('Error Server', e.message || e, 'error'); });
+            });
+        }
+        function astBukti(nomor, jenis) {
+            Swal.fire({ title: 'Menyiapkan bukti...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+            astCall('asetBukti', nomor, jenis).then(function(res) { Swal.close(); if (res && res.success) astUnduhB64(res); else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat membuat bukti.', 'error'); })
+                .catch(function(e) { Swal.close(); Swal.fire('Error Server', e.message || e, 'error'); });
+        }
+
+        // ══════════ ANTREAN PETUGAS ══════════
+        function initAsetAntrean() { asaMuat(); }
+        function asaMuat() {
+            astEl('asa-tbody').innerHTML = skelBaris(6);
+            srv.withSuccessHandler(function(l) { _asaAll = Array.isArray(l) ? l : []; setData('asa', _asaAll); asaRingkas(); renderPage('asa'); })
+                .withFailureHandler(function(err) { astEl('asa-tbody').innerHTML = '<tr><td colspan="6" class="text-center text-danger py-3">' + esc(err.message || err) + '</td></tr>'; }).asetAntrean();
+        }
+        function asaRingkas() {
+            const n = function(f) { return _asaAll.filter(f).length; };
+            const k = function(label, v, ikon) { return '<div class="col-6 col-md-3"><div class="custom-card p-3"><div class="text-muted" style="font-size:.72rem;"><i class="bi ' + ikon + ' me-1"></i>' + label + '</div><div class="fw-bold" style="font-size:1.35rem;">' + v + '</div></div></div>'; };
+            astEl('asa_ringkas').innerHTML = k('Menunggu persetujuan', n(function(t) { return t.status === 'Diajukan'; }), 'bi-hourglass-split') + k('Siap diserahkan', n(function(t) { return t.status === 'Disetujui'; }), 'bi-box-seam') +
+                k('Sedang dipinjam', n(function(t) { return t.status === 'Diserahkan'; }), 'bi-bag-check') + k('Terlambat', n(function(t) { return t.terlambat; }), 'bi-exclamation-triangle');
+        }
+        function filterAsa() {
+            const q = (astEl('asa_cari').value || '').trim().toLowerCase(), s = astEl('asa_f_status').value, b = astEl('asa_f_bulan').value;
+            return _asaAll.filter(function(t) {
+                if (s === '__terlambat' ? !t.terlambat : (s && t.status !== s)) return false;
+                if (b && String(t.ambil).slice(0, 7) !== b) return false;
+                if (q && (t.nomor + ' ' + t.nama + ' ' + t.email + ' ' + astAsetTeks(t) + ' ' + t.keperluan).toLowerCase().indexOf(q) === -1) return false;
+                return true;
+            });
+        }
+        function renderTabelAsa(rows) {
+            const tb = astEl('asa-tbody');
+            if (!rows.length) { tb.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Belum ada peminjaman.</td></tr>'; return; }
+            tb.innerHTML = rows.map(function(t) {
+                return '<tr><td class="text-center" style="font-size:.76rem;">' + esc(t.nomor) + astPaketTag(t, _asaAll) + '</td><td><b>' + esc(t.nama) + '</b>' + (t.jenis ? '<br><small class="text-muted">' + esc(t.jenis) + '</small>' : '') + '</td>' +
+                    '<td>' + astAsetTeks(t) + '<br><small class="text-muted">' + esc(t.keperluan) + '</small></td><td class="text-center">' + esc(t.ambil) + '<br><small class="text-muted">s.d. ' + esc(t.kembali) + '</small></td>' +
+                    '<td class="text-center">' + astBadge(t) + '</td><td class="text-center"><button class="btn btn-xs btn-outline-primary" onclick="astBuka(' + jsArg(t.nomor) + ',\'antrean\')" title="Buka dan proses" aria-label="Buka"><i class="bi bi-folder2-open"></i></button>' +
+                    (t.paket && t.status === 'Diajukan' && _asaAll.filter(function(x) { return x.paket === t.paket && x.status === 'Diajukan'; }).length > 1 ? ' <button class="btn btn-xs btn-outline-success" onclick="asaSetujuPaket(' + jsArg(t.paket) + ')" title="Setujui semua tiket paket ini" aria-label="Setujui paket"><i class="bi bi-check2-all"></i></button>' : '') + '</td></tr>';
+            }).join('');
+        }
+        function asaSetuju(nomor) {
+            Swal.fire({ title: 'Setujui peminjaman?', text: nomor, icon: 'question', input: 'text', inputPlaceholder: 'Catatan (opsional)', showCancelButton: true, confirmButtonText: 'Ya, setujui', cancelButtonText: 'Batal' }).then(function(r) {
+                if (!r.isConfirmed) return;
+                astCall('asetSetuju', nomor, r.value || '').then(function(res) { astHasil(res, nomor, 'antrean', false); }).catch(function(e) { Swal.fire('Error Server', e.message || e, 'error'); });
+            });
+        }
+        function asaSetujuPaket(paket) {
+            const n = _asaAll.filter(function(x) { return x.paket === paket && x.status === 'Diajukan'; }).length;
+            Swal.fire({ title: 'Setujui ' + n + ' tiket paket ini?', text: paket, icon: 'question', input: 'text', inputPlaceholder: 'Catatan (opsional)', showCancelButton: true, confirmButtonText: 'Ya, setujui semua', cancelButtonText: 'Batal' }).then(function(r) {
+                if (!r.isConfirmed) return;
+                astCall('asetSetujuPaket', paket, r.value || '').then(function(res) {
+                    if (res && res.success) { Swal.fire({ title: 'Berhasil', text: res.message, icon: 'success', timer: 1800, showConfirmButton: false }); asaMuat(); }
+                    else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat memproses.', 'error');
+                }).catch(function(e) { Swal.fire('Error Server', e.message || e, 'error'); });
+            });
+        }
+        function asaTolak(nomor) {
+            Swal.fire({ title: 'Tolak peminjaman?', input: 'text', inputLabel: 'Alasan penolakan', inputAttributes: { maxlength: 300 }, showCancelButton: true, confirmButtonText: 'Tolak', cancelButtonText: 'Kembali', confirmButtonColor: '#e53e3e',
+                inputValidator: function(v) { if (!String(v || '').trim()) return 'Alasan wajib diisi.'; } }).then(function(r) {
+                if (!r.isConfirmed) return;
+                astCall('asetTolak', nomor, r.value).then(function(res) { astHasil(res, nomor, 'antrean', false); }).catch(function(e) { Swal.fire('Error Server', e.message || e, 'error'); });
+            });
+        }
+        function asaSerah(nomor) {
+            const t = astCari(nomor); if (!t) return;
+            const butuh = (t.item || []).map(function(it, i) { return { it: it, i: i }; }).filter(function(x) { return !(x.it.u && x.it.u.length); });
+            Promise.all(butuh.map(function(x) { return astCall('asetUnitBebas', x.it.m, t.ambil, t.kembali); })).then(function(hasil) {
+                let html = '<div class="text-start" style="font-size:.86rem;">';
+                butuh.forEach(function(x, k) {
+                    html += '<div class="fw-bold mt-2">' + esc(x.it.n) + ' <small class="text-muted">(pilih ' + esc(x.it.q) + ' unit)</small></div>';
+                    html += (hasil[k] || []).map(function(u) { return '<label style="display:flex;gap:.5rem;margin:2px 0;' + (u.bebas ? '' : 'opacity:.45;') + '"><input type="checkbox" class="asa-u" data-i="' + x.i + '" value="' + esc(u.kode) + '" ' + (u.bebas ? '' : 'disabled') + '><span>' + esc(u.kode) + (u.nama ? ' · ' + esc(u.nama) : '') + (u.serial ? ' · SN ' + esc(u.serial) : '') + ' <small class="text-muted">' + esc(u.kondisi) + (u.bebas ? '' : ' · sedang dipinjam') + '</small></span></label>'; }).join('') || '<div class="text-danger">Belum ada unit aktif.</div>';
+                });
+                if (butuh.length) html += '<div class="mt-3 p-2" style="background:#f1f5f9;border-radius:8px;"><label class="form-label mb-1"><i class="bi bi-upc-scan me-1"></i>Pindai atau ketik kode unit <small class="text-muted">(Enter untuk memilih unit)</small></label><input id="asa_scan" class="swal2-input" style="margin:0;width:100%;" maxlength="40" autocomplete="off" placeholder="mis. AST-KAM-0001"><div id="asa_scan_info" style="font-size:.78rem;min-height:1.1rem;margin-top:3px;"></div></div>';
+                html += '<label class="form-label mt-3 mb-1">Kondisi saat diserahkan</label><input id="asa_kondisi" class="swal2-input" style="margin:0;width:100%;" value="Baik" maxlength="400">' +
+                    '<label class="form-label mt-2 mb-1">Jaminan diterima <small class="text-muted">(opsional)</small></label><input id="asa_jaminan" class="swal2-input" style="margin:0;width:100%;" maxlength="200" placeholder="Contoh: KTM atas nama pemohon">' +
+                    '<label class="form-label mt-2 mb-1">Foto jaminan <small class="text-muted">(opsional, JPG/PNG/WEBP maks 5 MB)</small></label><input type="file" id="asa_foto" accept="image/jpeg,image/png,image/webp" class="form-control"></div>';
+                return Swal.fire({ title: 'Serahkan ' + nomor, html: html, width: 560, showCancelButton: true, confirmButtonText: 'Serahkan', cancelButtonText: 'Batal',
+                    didOpen: asaPasangPindai,
+                    preConfirm: function() {
+                        const units = {};
+                        document.querySelectorAll('.asa-u:checked').forEach(function(c) { (units[c.dataset.i] = units[c.dataset.i] || []).push(c.value); });
+                        for (let k = 0; k < butuh.length; k++) { const n = (units[butuh[k].i] || []).length; if (n !== Number(butuh[k].it.q)) { Swal.showValidationMessage('"' + butuh[k].it.n + '": pilih tepat ' + butuh[k].it.q + ' unit (terpilih ' + n + ').'); return false; } }
+                        const ff = (document.getElementById('asa_foto').files || [])[0];
+                        if (ff && ff.size > 5 * 1024 * 1024) { Swal.showValidationMessage('Foto jaminan maksimal 5 MB.'); return false; }
+                        return { units: units, kondisi: document.getElementById('asa_kondisi').value, jaminan: document.getElementById('asa_jaminan').value, foto: ff || null };
+                    } });
+            }).then(function(r) {
+                if (!r || !r.isConfirmed) return;
+                const foto = r.value.foto; delete r.value.foto;
+                return astCall('asetSerah', nomor, r.value).then(function(res) {
+                    if (res && res.success && foto) return astUnggahFoto(nomor, foto).then(function() { astHasil(res, nomor, 'antrean', false); }).catch(function() { astHasil(res, nomor, 'antrean', false); Swal.fire('Perhatian', 'Serah terima berhasil, tetapi foto jaminan gagal diunggah. Unggah ulang dari detail tiket.', 'warning'); });
+                    astHasil(res, nomor, 'antrean', false);
+                });
+            }).catch(function(e) { Swal.fire('Error Server', (e && e.message) || e, 'error'); });
+        }
+        function asaPasangPindai() {
+            const inp = document.getElementById('asa_scan'); if (!inp) return;
+            const info = document.getElementById('asa_scan_info');
+            inp.addEventListener('keydown', function(e) {
+                if (e.key !== 'Enter') return;
+                e.preventDefault(); e.stopPropagation();
+                const kode = inp.value.trim().toUpperCase(); if (!kode) return;
+                const cb = Array.prototype.filter.call(document.querySelectorAll('.asa-u'), function(c) { return String(c.value).toUpperCase() === kode; })[0];
+                if (!cb) { info.style.color = '#b42318'; info.textContent = 'Kode ' + kode + ' bukan unit yang bisa dipilih untuk tiket ini.'; }
+                else if (cb.disabled) { info.style.color = '#b42318'; info.textContent = 'Unit ' + kode + ' sedang tidak tersedia pada rentang tanggal ini.'; }
+                else { cb.checked = true; info.style.color = '#14663a'; info.textContent = 'Unit ' + kode + ' terpilih.'; try { cb.scrollIntoView({ block: 'nearest' }); } catch (x) {} }
+                inp.value = ''; inp.focus();
+            });
+            setTimeout(function() { inp.focus(); }, 60);
+        }
+        function asaKembali(nomor) {
+            const t = astCari(nomor); if (!t) return;
+            let html = '<div class="text-start" style="font-size:.84rem;">';
+            (t.item || []).forEach(function(it) {
+                html += '<div class="fw-bold mt-2">' + esc(it.n) + '</div>';
+                (it.u || []).forEach(function(k) {
+                    html += '<div class="d-flex gap-2 align-items-center mb-1"><span style="width:120px;">' + esc(k) + '</span><select class="form-select form-select-sm asa-k" data-k="' + esc(k) + '" style="width:110px;"><option>Baik</option><option>Rusak</option><option>Hilang</option></select><input class="form-control form-control-sm asa-kc" data-k="' + esc(k) + '" placeholder="Catatan (wajib bila rusak/hilang)" maxlength="200"></div>';
+                });
+            });
+            html += '<label class="form-label mt-3 mb-1">Catatan pengembalian <small class="text-muted">(opsional)</small></label><input id="asa_cat" class="swal2-input" style="margin:0;width:100%;" maxlength="400"></div>';
+            Swal.fire({ title: 'Terima kembali ' + nomor, html: html, width: 640, showCancelButton: true, confirmButtonText: 'Terima kembali', cancelButtonText: 'Batal',
+                preConfirm: function() {
+                    const kond = [];
+                    document.querySelectorAll('.asa-k').forEach(function(s) { const kode = s.dataset.k, c = document.querySelector('.asa-kc[data-k="' + kode + '"]').value.trim(); kond.push({ kode: kode, kondisi: s.value, catatan: c }); });
+                    const salah = kond.filter(function(x) { return x.kondisi !== 'Baik' && !x.catatan; })[0];
+                    if (salah) { Swal.showValidationMessage('Beri catatan untuk ' + salah.kode + '.'); return false; }
+                    return { kondisi: kond, catatan: document.getElementById('asa_cat').value };
+                } }).then(function(r) {
+                if (!r.isConfirmed) return;
+                astCall('asetKembali', nomor, r.value).then(function(res) { astHasil(res, nomor, 'antrean', false); }).catch(function(e) { Swal.fire('Error Server', e.message || e, 'error'); });
+            });
+        }
+        function asaTgl(nomor) {
+            const t = astCari(nomor); if (!t) return;
+            Swal.fire({ title: 'Ubah tanggal kembali', input: 'date', inputValue: t.kembali, showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal', inputValidator: function(v) { if (!v) return 'Pilih tanggal.'; } }).then(function(r) {
+                if (!r.isConfirmed) return;
+                astCall('asetPerpanjang', nomor, r.value).then(function(res) { astHasil(res, nomor, 'antrean', false); }).catch(function(e) { Swal.fire('Error Server', e.message || e, 'error'); });
+            });
+        }
+        function asaCsv() {
+            const rows = filterAsa(); if (!rows.length) return Swal.fire('Perhatian', 'Tidak ada data untuk diekspor.', 'info');
+            const q = function(v) { return '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"'; };
+            const h = ['Nomor', 'Pemohon', 'Jenis', 'Aset', 'Ambil', 'Kembali', 'Status', 'Terlambat', 'Keperluan', 'Diserahkan', 'Dikembalikan'];
+            const csv = [h.map(q).join(',')].concat(rows.map(function(t) { return [t.nomor, t.nama, t.jenis, (t.item || []).map(function(x) { return x.n + ' x' + x.q; }).join('; '), t.ambil, t.kembali, t.status, t.terlambat ? 'Ya' : '', t.keperluan, t.serahW, t.kembW].map(q).join(','); })).join('\r\n');
+            const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+            const a = document.createElement('a'); a.href = url; a.download = 'peminjaman_aset_' + astHari(0) + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(url); a.remove(); }, 1500);
+        }
+
+        // ══════════ MASTER ASET ══════════
+        function initAsetKelola() { askMuat(); }
+        function askMuat() {
+            const gagal = function(m) { astEl('ask-tbody').innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">' + esc(m) + ' <button class="btn btn-xs btn-outline-primary ms-2" onclick="askMuat()">Coba lagi</button></td></tr>'; };
+            astEl('ask-tbody').innerHTML = skelBaris(7);
+            let selesai = false;
+            const batas = setTimeout(function() { if (!selesai) gagal('Server belum menjawab setelah 25 detik.'); }, 25000);
+            try {
+                srv.withSuccessHandler(function(r) {
+                    selesai = true; clearTimeout(batas);
+                    try { _askModel = r.model || []; _askUnit = r.unit || []; _askKategori = r.kategori || []; setData('ask', _askModel); renderPage('ask'); }
+                    catch (e) { console.error('Aset render:', e); gagal('Gagal menampilkan data: ' + (e && e.message || e)); }
+                }).withFailureHandler(function(err) { selesai = true; clearTimeout(batas); gagal((err && err.message) || err); }).asetKelola();
+            } catch (e) { selesai = true; clearTimeout(batas); console.error('Aset muat:', e); gagal('Fungsi server tidak ditemukan atau gagal dipanggil: ' + (e && e.message || e)); }
+        }
+        function filterAsk() {
+            const q = (astEl('ask_cari').value || '').trim().toLowerCase(), tp = astEl('ask_f_tipe').value;
+            return _askModel.filter(function(m) { if (tp && m.tipe !== tp) return false; return !q || (m.nama + ' ' + m.kategori + ' ' + m.id).toLowerCase().indexOf(q) !== -1; });
+        }
+        function askUnitDari(id) { return _askUnit.filter(function(u) { return u.model === id; }); }
+        function renderTabelAsk(rows) {
+            const tb = astEl('ask-tbody');
+            if (!rows.length) { tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada model aset. Klik "Tambah model".</td></tr>'; return; }
+            tb.innerHTML = rows.map(function(m) {
+                const us = askUnitDari(m.id), aktif = us.filter(function(u) { return u.status === 'Aktif'; }).length;
+                const aturan = 'Maks ' + m.maks + ' hari · ' + (m.setuju ? 'perlu persetujuan' : 'otomatis') + (m.jaminan ? ' · ' + esc(m.jaminan) : '') + (m.pemohon.length ? '<br><small class="text-muted">' + m.pemohon.map(esc).join(' / ') + '</small>' : '') + (m.isian.length ? '<br><small class="text-muted">' + m.isian.length + ' isian tambahan</small>' : '');
+                return '<tr><td class="text-center" style="font-size:.76rem;">' + esc(m.id) + '</td><td><b>' + esc(m.nama) + '</b>' + (m.kategori ? '<br><small class="text-muted">' + esc(m.kategori) + '</small>' : '') + '</td><td class="text-center">' + esc(astTipeLabel(m.tipe)) + '</td>' +
+                    '<td class="text-center"><b>' + aktif + '</b> / ' + us.length + '</td><td style="font-size:.8rem;">' + aturan + '</td><td class="text-center"><span class="badge-status ' + (m.aktif ? 'badge-selesai' : 'badge-batal') + '">' + (m.aktif ? 'Aktif' : 'Nonaktif') + '</span></td>' +
+                    '<td class="text-center" style="white-space:nowrap;"><button class="btn btn-xs btn-outline-primary" onclick="askUnitBuka(' + jsArg(m.id) + ')" title="Kelola unit" aria-label="Kelola unit"><i class="bi bi-upc-scan"></i></button> <button class="btn btn-xs btn-outline-secondary" onclick="askModelEdit(' + jsArg(m.id) + ')" title="Ubah model" aria-label="Ubah"><i class="bi bi-pencil-square"></i></button> <button class="btn btn-xs btn-outline-danger" onclick="askModelHapus(' + jsArg(m.id) + ')" title="Hapus" aria-label="Hapus"><i class="bi bi-trash"></i></button></td></tr>';
+            }).join('');
+        }
+        let _askModalM = null, _askModalU = null;
+        function askIsianBaris(f) {
+            f = f || { label: '', tipe: 'teks', wajib: false, opsi: [] };
+            const d = document.createElement('div'); d.className = 'd-flex gap-2 align-items-center mb-1 asm-baris'; d.dataset.key = f.key || '';
+            d.innerHTML = '<input class="form-control form-control-sm asm-l" placeholder="Label isian" maxlength="80" value="' + esc(f.label) + '" style="flex:2;"><select class="form-select form-select-sm asm-t" style="flex:1;">' +
+                ['teks', 'angka', 'tanggal', 'pilihan', 'yatidak'].map(function(x) { return '<option value="' + x + '"' + (x === f.tipe ? ' selected' : '') + '>' + ({ teks: 'Teks', angka: 'Angka', tanggal: 'Tanggal', pilihan: 'Pilihan', yatidak: 'Ya/Tidak' })[x] + '</option>'; }).join('') +
+                '</select><input class="form-control form-control-sm asm-o" placeholder="Opsi, pisahkan koma" maxlength="200" value="' + esc((f.opsi || []).join(', ')) + '" style="flex:2;"><label style="display:flex;gap:4px;align-items:center;font-size:.78rem;white-space:nowrap;"><input type="checkbox" class="asm-w" ' + (f.wajib ? 'checked' : '') + '> Wajib</label>' +
+                '<button type="button" class="btn btn-xs btn-outline-danger" aria-label="Hapus isian" onclick="this.closest(\'.asm-baris\').remove()"><i class="bi bi-x"></i></button>';
+            return d;
+        }
+        function askIsianTambah() { astEl('asm_isian').appendChild(askIsianBaris()); }
+        function askModelBaru() { askModelIsi(null); }
+        function askModelEdit(id) { askModelIsi(_askModel.filter(function(m) { return m.id === id; })[0]); }
+        function askModelIsi(m) {
+            astEl('formAsm').reset(); astEl('asm_id').value = m ? m.id : '';
+            astEl('asm_judul').textContent = m ? 'Ubah ' + m.id : 'Tambah model aset';
+            astEl('asm_nama').value = m ? m.nama : ''; astEl('asm_kat').value = m ? m.kategori : ''; astEl('asm_tipe').value = m ? m.tipe : 'Barang'; astEl('asm_desk').value = m ? m.deskripsi : '';
+            astEl('asm_maks').value = m ? m.maks : 3; astEl('asm_jamin').value = m ? m.jaminan : ''; astEl('asm_setuju').checked = m ? m.setuju : true; astEl('asm_aktif').checked = m ? m.aktif : true;
+            astEl('asm_pemohon').innerHTML = (_askKategori.length ? _askKategori : ['Mahasiswa', 'Dosen', 'Tendik', 'Alumni']).map(function(k) { return '<label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" class="asm-p" value="' + esc(k) + '" ' + (m && m.pemohon.indexOf(k) !== -1 ? 'checked' : '') + '> ' + esc(k) + '</label>'; }).join('');
+            astEl('asm_isian').innerHTML = ''; (m ? m.isian : []).forEach(function(f) { astEl('asm_isian').appendChild(askIsianBaris(f)); });
+            astEl('asm_btn').disabled = false;
+            if (!_askModalM) _askModalM = new bootstrap.Modal(astEl('modalAsetModel')); _askModalM.show();
+        }
+        function askSimpanModel(e) {
+            e.preventDefault();
+            const isian = Array.prototype.map.call(document.querySelectorAll('#asm_isian .asm-baris'), function(r) {
+                return { key: r.dataset.key || '', label: r.querySelector('.asm-l').value, tipe: r.querySelector('.asm-t').value, opsi: r.querySelector('.asm-o').value, wajib: r.querySelector('.asm-w').checked };
+            }).filter(function(f) { return f.label.trim(); });
+            if (isian.some(function(f) { return f.tipe === 'pilihan' && !f.opsi.trim(); })) return Swal.fire('Perhatian', 'Isian bertipe Pilihan perlu daftar opsi.', 'warning');
+            const p = { id: astEl('asm_id').value, nama: astEl('asm_nama').value, kategori: astEl('asm_kat').value, tipe: astEl('asm_tipe').value, deskripsi: astEl('asm_desk').value, maks: astEl('asm_maks').value,
+                jaminan: astEl('asm_jamin').value, setuju: astEl('asm_setuju').checked, aktif: astEl('asm_aktif').checked, pemohon: Array.prototype.map.call(document.querySelectorAll('.asm-p:checked'), function(c) { return c.value; }), isian: isian };
+            const btn = astEl('asm_btn'); btn.disabled = true;
+            srv.withSuccessHandler(function(res) {
+                btn.disabled = false;
+                if (res && res.success) { _askModalM.hide(); Swal.fire({ title: 'Berhasil', text: res.message, icon: 'success', timer: 1500, showConfirmButton: false }); askMuat(); }
+                else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menyimpan.', 'error');
+            }).withFailureHandler(function(err) { btn.disabled = false; Swal.fire('Error Server', err.message || err, 'error'); }).asetSimpanModel(p);
+        }
+        function askModelHapus(id) {
+            const m = _askModel.filter(function(x) { return x.id === id; })[0] || {};
+            konfirmasiHapus({ jenis: 'model aset', nama: id + ' · ' + (m.nama || ''), dampak: 'Hanya bisa dihapus bila belum punya unit dan belum pernah dipinjam.' }).then(function(r) {
+                if (!r.isConfirmed) return;
+                astCall('asetHapusModel', id).then(function(res) { if (res && res.success) { Swal.fire('Berhasil', res.message, 'success'); askMuat(); } else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menghapus.', 'error'); }).catch(function(e) { Swal.fire('Error Server', e.message || e, 'error'); });
+            });
+        }
+        function askUnitBuka(id) {
+            const m = _askModel.filter(function(x) { return x.id === id; })[0]; if (!m) return;
+            astEl('asu_judul').textContent = (m.tipe === 'Dokumen' ? 'Arsip: ' : 'Unit: ') + m.nama + (m.tipe === 'Dokumen' ? ' (kelompok arsip)' : '');
+            astEl('asu_model').value = id;
+            const dok = m.tipe === 'Dokumen';
+            document.querySelectorAll('.asu-barang').forEach(function(e) { e.style.display = dok ? 'none' : ''; });
+            document.querySelectorAll('.asu-dok').forEach(function(e) { e.style.display = dok ? '' : 'none'; });
+            astEl('asu_l_kode').innerHTML = (dok ? 'Nomor arsip' : 'Kode') + ' <small class="text-muted fw-normal">(kosong = otomatis)</small>';
+            astEl('asu_l_nama').textContent = dok ? 'Judul / keterangan arsip' : 'Nama atau keterangan unit';
+            askUnitReset(); askUnitRender();
+            if (!_askModalU) _askModalU = new bootstrap.Modal(astEl('modalAsetUnit')); _askModalU.show();
+        }
+        function askLabel(model) {
+            const id = model || astEl('asu_model').value;
+            Swal.fire({ title: 'Menyiapkan label...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+            astCall('asetLabelUnit', { model: id }).then(function(r) {
+                Swal.close();
+                if (!(r && r.success)) return Swal.fire('Gagal', (r && r.message) || 'Tidak dapat membuat label.', 'error');
+                let f = document.getElementById('ask_label_frame');
+                if (!f) { f = document.createElement('iframe'); f.id = 'ask_label_frame'; f.style.cssText = 'position:fixed;left:-9999px;width:800px;height:600px;border:0;'; document.body.appendChild(f); }
+                f.onload = function() { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { Swal.fire('Perhatian', 'Cetak langsung tidak tersedia di browser ini.', 'info'); } };
+                f.srcdoc = r.html;
+            }).catch(function(e) { Swal.close(); Swal.fire('Error Server', (e && e.message) || e, 'error'); });
+        }
+        function askUnitReset() {
+            astEl('formAsu').reset(); astEl('asu_baru').value = '1'; astEl('asu_kode').readOnly = false; astEl('asu_kondisi').value = 'Baik';
+            astEl('asu_btn').innerHTML = '<i class="bi bi-plus-circle me-1"></i>Tambah unit'; astEl('asu_box_jml').style.opacity = '';
+        }
+        function askUnitRender() {
+            const id = astEl('asu_model').value, us = askUnitDari(id);
+            astEl('asu-tbody').innerHTML = us.length ? us.map(function(u) {
+                return '<tr><td class="text-center" style="font-size:.78rem;">' + esc(u.kode) + '</td><td>' + esc(u.nama) + (u.serial ? '<br><small class="text-muted">SN ' + esc(u.serial) + '</small>' : '') + (u.akses === 'Terbatas' ? ' <span class="badge-status badge-offline">Terbatas</span>' : '') + '</td><td class="text-center">' + esc(u.lokasi) + '</td><td class="text-center">' + esc(u.kondisi) + '</td>' +
+                    '<td class="text-center"><span class="badge-status ' + (u.status === 'Aktif' ? 'badge-selesai' : 'badge-batal') + '">' + esc(u.status) + '</span></td>' +
+                    '<td class="text-center" style="white-space:nowrap;"><button class="btn btn-xs btn-outline-secondary" onclick="askUnitEdit(' + jsArg(u.kode) + ')" aria-label="Ubah"><i class="bi bi-pencil-square"></i></button> <button class="btn btn-xs btn-outline-danger" onclick="askUnitHapus(' + jsArg(u.kode) + ')" aria-label="Hapus"><i class="bi bi-trash"></i></button></td></tr>';
+            }).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada unit.</td></tr>';
+        }
+        function askUnitEdit(kode) {
+            const u = _askUnit.filter(function(x) { return x.kode === kode; })[0]; if (!u) return;
+            astEl('asu_baru').value = ''; astEl('asu_kode').value = u.kode; astEl('asu_kode').readOnly = true; astEl('asu_nama').value = u.nama; astEl('asu_serial').value = u.serial; astEl('asu_lokasi').value = u.lokasi;
+            astEl('asu_kondisi').value = u.kondisi; astEl('asu_tahun').value = u.tahun; astEl('asu_akses').value = u.akses; astEl('asu_status').value = u.status; astEl('asu_catatan').value = u.catatan;
+            astEl('asu_btn').innerHTML = '<i class="bi bi-check2-circle me-1"></i>Simpan perubahan'; astEl('asu_box_jml').style.opacity = '.4';
+        }
+        function askSimpanUnit(e) {
+            e.preventDefault();
+            const p = { model: astEl('asu_model').value, kode: astEl('asu_kode').value.trim(), baru: !!astEl('asu_baru').value, nama: astEl('asu_nama').value, serial: astEl('asu_serial').value, lokasi: astEl('asu_lokasi').value, kondisi: astEl('asu_kondisi').value,
+                tahun: astEl('asu_tahun').value, akses: astEl('asu_akses').value, status: astEl('asu_status').value, catatan: astEl('asu_catatan').value, jumlah: astEl('asu_jumlah').value };
+            const btn = astEl('asu_btn'); btn.disabled = true;
+            srv.withSuccessHandler(function(res) {
+                btn.disabled = false;
+                if (res && res.success) { Swal.fire({ title: 'Berhasil', text: res.message, icon: 'success', timer: 1500, showConfirmButton: false }); astCall('asetKelola').then(function(r) { _askUnit = r.unit || []; _askModel = r.model || []; setData('ask', _askModel); renderPage('ask'); askUnitReset(); askUnitRender(); }); }
+                else Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menyimpan.', 'error');
+            }).withFailureHandler(function(err) { btn.disabled = false; Swal.fire('Error Server', err.message || err, 'error'); }).asetSimpanUnit(p);
+        }
+        function askUnitHapus(kode) {
+            const u = _askUnit.filter(function(x) { return x.kode === kode; })[0] || {};
+            konfirmasiHapus({ jenis: 'unit', nama: kode + (u.nama ? ' · ' + u.nama : ''), dampak: 'Unit yang pernah dipinjam tidak bisa dihapus; ubah statusnya menjadi Nonaktif.' }).then(function(r) {
+                if (!r.isConfirmed) return;
+                astCall('asetHapusUnit', kode).then(function(res) {
+                    if (res && res.success) { Swal.fire('Berhasil', res.message, 'success'); return astCall('asetKelola').then(function(x) { _askUnit = x.unit || []; _askModel = x.model || []; setData('ask', _askModel); renderPage('ask'); askUnitRender(); }); }
+                    Swal.fire('Gagal!', (res && res.message) || 'Tidak dapat menghapus.', 'error');
+                }).catch(function(e) { Swal.fire('Error Server', e.message || e, 'error'); });
+            });
+        }
+</script>

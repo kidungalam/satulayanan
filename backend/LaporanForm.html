@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Form Laporan Penugasan</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #ffffff; --ink: #1e293b; --muted: #64748b; --line: #e2e8f0;
+    --brand: #2563eb; --brand-ink: #ffffff; --ok: #15803d; --ok-bg: #ecfdf3; --warn: #92400e; --warn-bg: #fffbeb; --err: #b91c1c; --err-bg: #fef2f2; --soft: #f1f5f9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f172a; --card: #1e293b; --ink: #e2e8f0; --muted: #94a3b8; --line: #334155; --brand: #3b82f6; --ok: #4ade80; --ok-bg: #12301f; --warn: #fcd34d; --warn-bg: #3a2f0f; --err: #fca5a5; --err-bg: #3b1515; --soft: #0f172a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 1.35rem; margin: 4px 0 2px; }
+  .sub { color: var(--muted); font-size: .88rem; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .info dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; margin: 0; font-size: .9rem; }
+  .info dt { color: var(--muted); } .info dd { margin: 0; font-weight: 600; word-break: break-word; }
+  .who { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: .85rem; color: var(--muted); }
+  label.lbl { display: block; font-weight: 600; margin: 0 0 6px; }
+  .hint { color: var(--muted); font-size: .8rem; margin-top: 4px; }
+  textarea { width: 100%; min-height: 130px; resize: vertical; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
+  textarea:focus, button:focus-visible, .pick:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .pick { display: flex; align-items: center; justify-content: center; gap: 8px; border: 2px dashed var(--line); border-radius: 12px; padding: 16px; cursor: pointer; color: var(--muted); text-align: center; background: var(--soft); }
+  .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .pick:hover { border-color: var(--brand); color: var(--brand); }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 10px; }
+  .thumb { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; aspect-ratio: 1; background: var(--soft); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(15,23,42,.75); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; }
+  .files { list-style: none; padding: 0; margin: 10px 0 0; }
+  .files li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; font-size: .88rem; background: var(--soft); }
+  .files .nm { flex: 1; word-break: break-all; } .files .sz { color: var(--muted); font-size: .78rem; white-space: nowrap; }
+  .files .x { position: static; flex: none; }
+  .check { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+  .check input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+  .banner { padding: 12px 14px; border-radius: 10px; font-size: .9rem; margin-bottom: 14px; }
+  .banner.ok { background: var(--ok-bg); color: var(--ok); } .banner.warn { background: var(--warn-bg); color: var(--warn); } .banner.err { background: var(--err-bg); color: var(--err); }
+  .btn { display: block; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--brand); color: var(--brand-ink); font: inherit; font-weight: 700; cursor: pointer; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--brand); margin-top: 8px; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .err-msg { color: var(--err); font-size: .85rem; margin-top: 6px; min-height: 1.2em; }
+  .progress { list-style: none; padding: 0; margin: 12px 0 0; font-size: .88rem; }
+  .progress li { padding: 4px 0; color: var(--muted); } .progress li.done { color: var(--ok); } .progress li.now { color: var(--ink); font-weight: 600; } .progress li.bad { color: var(--err); }
+  .center { text-align: center; padding: 28px 8px; }
+  .big { font-size: 2.6rem; line-height: 1; margin-bottom: 8px; }
+  .spin { display: inline-block; width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: sp .8s linear infinite; vertical-align: -3px; margin-right: 8px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .foot { text-align: center; color: var(--muted); font-size: .76rem; margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="t_judul">Form Laporan Penugasan</h1>
+  <div class="sub" id="t_sub">Silakan isi laporan penugasan Anda di bawah ini.</div>
+  <div id="app"><div class="card center"><span class="spin"></span><span id="t_memuat">Memuat...</span></div></div>
+  <div class="foot" id="t_foot">Tautan ini bersifat pribadi. Mohon tidak membagikannya kepada orang lain.</div>
+</div>
+
+<script>
+var TOKEN = '<?!= token ?>';
+var TXT = {
+  ID: { judul: 'Form Laporan Penugasan', sub: 'Silakan isi laporan penugasan Anda di bawah ini.', memuat: 'Memuat...', foot: 'Tautan ini bersifat pribadi. Mohon tidak membagikannya kepada orang lain.',
+    noSurat: 'No. Surat Tugas', mulai: 'Mulai', selesai: 'Selesai', tempat: 'Tempat', pengisi: 'Pengisi', kegiatan: 'Kegiatan',
+    bersamaAda: 'Laporan bersama untuk penugasan ini sudah dikirim oleh {0} ({1}). Anda tidak perlu mengisi ulang. Bila ingin, tambahkan dokumen pribadi Anda (mis. sertifikat atas nama Anda) di bawah.',
+    bersamaSaya: 'Anda sudah mengirim laporan bersama ({0}). Anda masih dapat menambahkan dokumen pribadi di bawah.',
+    mewakili: 'Laporan ini mewakili seluruh peserta penugasan', mewakiliHint: 'Cukup satu perwakilan yang mengisi. Peserta lain tidak perlu mengisi ulang, tetapi dapat menambahkan dokumen pribadi.',
+    uraian: 'Uraian laporan', uraianWajib: 'Uraian laporan', uraianOpsi: 'Catatan (opsional)', uraianPh: 'Tuliskan ringkasan pelaksanaan kegiatan, hasil, dan tindak lanjut...', uraianPhTambahan: 'Catatan singkat untuk dokumen tambahan Anda (opsional)',
+    foto: 'Foto dokumentasi', fotoPilih: 'Pilih foto (maks. {0})', fotoHint: 'JPG atau PNG. Foto dikirim dalam ukuran asli (tanpa kompresi), maks. {0} MB per foto.',
+    dok: 'Dokumen', dokPilih: 'Pilih dokumen (maks. {0})', dokHint: 'PDF, Word, Excel, PowerPoint, JPG, atau PNG; maks. {0} MB per berkas. Contoh: sertifikat, surat tugas yang telah disahkan penyelenggara.',
+    kirim: 'Kirim Laporan', kirimTambahan: 'Kirim Dokumen Tambahan', coba: 'Coba lagi', hapus: 'Hapus',
+    errUraian: 'Uraian laporan wajib diisi (minimal {0} karakter).', errKosong: 'Isi catatan atau unggah minimal satu berkas.', errFormat: 'Format berkas tidak didukung: {0}', errUkuran: 'Ukuran berkas terlalu besar: {0}', errBaca: 'Berkas tidak dapat dibaca: {0}', errMaks: 'Jumlah berkas melebihi batas.', fotoDikecilkan: 'Foto "{0}" melebihi {1} MB, jadi dikecilkan dengan kualitas tinggi.',
+    pMulai: 'Menyiapkan laporan', pBerkas: 'Mengunggah {0}', pSelesai: 'Menyelesaikan', gagal: 'Gagal: {0}', terimaKasih: 'Terima kasih!', terkirim: 'Laporan Anda berhasil dikirim.', tutup: 'Anda dapat menutup halaman ini.', tambahLagi: 'Kirim dokumen tambahan lagi',
+    tautanSalah: 'Tautan bermasalah', koneksi: 'Gagal terhubung ke server. Periksa koneksi lalu muat ulang halaman.' },
+  EN: { judul: 'Assignment Report Form', sub: 'Please fill in your assignment report below.', memuat: 'Loading...', foot: 'This link is personal. Please do not share it with others.',
+    noSurat: 'Assignment Letter No.', mulai: 'Start', selesai: 'End', tempat: 'Venue', pengisi: 'Submitted by', kegiatan: 'Activity',
+    bersamaAda: 'A shared report for this assignment has already been submitted by {0} ({1}). You do not need to submit it again. You may add your personal documents (e.g. your certificate) below.',
+    bersamaSaya: 'You have already submitted the shared report ({0}). You can still add personal documents below.',
+    mewakili: 'This report represents all participants of the assignment', mewakiliHint: 'One representative is enough. Other participants need not resubmit but may add personal documents.',
+    uraian: 'Report', uraianWajib: 'Report', uraianOpsi: 'Notes (optional)', uraianPh: 'Summarise the activity, its results, and follow-up...', uraianPhTambahan: 'A short note for your additional documents (optional)',
+    foto: 'Photo documentation', fotoPilih: 'Choose photos (max. {0})', fotoHint: 'JPG or PNG. Photos are sent in their original size (uncompressed), max. {0} MB each.',
+    dok: 'Documents', dokPilih: 'Choose documents (max. {0})', dokHint: 'PDF, Word, Excel, PowerPoint, JPG or PNG; max. {0} MB each. E.g. certificate, assignment letter endorsed by the organizer.',
+    kirim: 'Submit Report', kirimTambahan: 'Submit Additional Documents', coba: 'Try again', hapus: 'Remove',
+    errUraian: 'The report is required (at least {0} characters).', errKosong: 'Add a note or upload at least one file.', errFormat: 'Unsupported file format: {0}', errUkuran: 'File too large: {0}', errBaca: 'Cannot read file: {0}', errMaks: 'Too many files.', fotoDikecilkan: 'Photo "{0}" is over {1} MB, so it was reduced in high quality.',
+    pMulai: 'Preparing report', pBerkas: 'Uploading {0}', pSelesai: 'Finishing', gagal: 'Failed: {0}', terimaKasih: 'Thank you!', terkirim: 'Your report has been submitted.', tutup: 'You may close this page.', tambahLagi: 'Submit more documents',
+    tautanSalah: 'Link problem', koneksi: 'Cannot reach the server. Check your connection and reload the page.' }
+};
+var T = TXT.ID, info = null, fotos = [], dokumen = [], laporanId = '', tahap = 0, sibuk = false;
+var EXT_DOK = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png'];
+
+function f(s) { var a = arguments; return String(s).replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }); }
+function el(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+function id(x) { return document.getElementById(x); }
+function run(fn, args, ok, fail) {
+  var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { fail((e && e.message) || T.koneksi); });
+  r[fn].apply(r, args);
+}
+function terapkanBahasa() {
+  document.documentElement.lang = info && info.bahasa === 'EN' ? 'en' : 'id';
+  id('t_judul').textContent = T.judul; id('t_sub').textContent = T.sub; id('t_foot').textContent = T.foot;
+}
+
+function tampilError(msg) {
+  var app = id('app'); app.textContent = '';
+  app.appendChild(el('div', { class: 'card' }, [el('div', { class: 'banner err', role: 'alert' }, [el('b', { text: T.tautanSalah + '. ' }), msg])]));
+}
+
+function muat() {
+  run('formLaporanAmbil', [TOKEN], function (r) {
+    if (!r || !r.success) return tampilError((r && r.message) || T.koneksi);
+    info = r; T = TXT[r.bahasa === 'EN' ? 'EN' : 'ID']; terapkanBahasa(); gambar();
+  }, tampilError);
+}
+
+function gambar() {
+  var app = id('app'); app.textContent = '';
+  var tambahan = !!info.bersama;
+  // kartu info kegiatan
+  var dl = el('dl', {}, [
+    el('dt', { text: T.kegiatan }), el('dd', { text: info.st.judul }),
+    el('dt', { text: T.noSurat }), el('dd', { text: info.st.nomor || '-' }),
+    el('dt', { text: T.mulai }), el('dd', { text: info.st.mulai }),
+    el('dt', { text: T.selesai }), el('dd', { text: info.st.selesai }),
+    el('dt', { text: T.tempat }), el('dd', { text: info.st.tempat || '-' })]);
+  app.appendChild(el('div', { class: 'card info' }, [dl, el('div', { class: 'who', text: T.pengisi + ': ' + info.pengisi.nama + ' (' + info.pengisi.email + ')' })]));
+  if (tambahan) {
+    var msg = info.bersama.saya ? f(T.bersamaSaya, info.bersama.waktu) : f(T.bersamaAda, info.bersama.oleh, info.bersama.waktu);
+    app.appendChild(el('div', { class: 'banner ok', role: 'status', text: msg }));
+  }
+  var form = el('form', { class: 'card', id: 'frm', novalidate: 'novalidate' });
+  form.addEventListener('submit', function (e) { e.preventDefault(); kirim(); });
+  if (!tambahan) {
+    var cb = el('input', { type: 'checkbox', id: 'mewakili', checked: 'checked' });
+    cb.addEventListener('change', perbaruiLabel);
+    form.appendChild(el('label', { class: 'check', for: 'mewakili' }, [cb, el('span', {}, [el('b', { text: T.mewakili }), el('div', { class: 'hint', text: T.mewakiliHint })])]));
+    form.appendChild(el('div', { style: 'height:14px' }));
+  }
+  form.appendChild(el('label', { class: 'lbl', for: 'uraian', id: 'lbl_uraian' }));
+  var ta = el('textarea', { id: 'uraian', maxlength: String(info.batas.deskripsi), placeholder: tambahan ? T.uraianPhTambahan : T.uraianPh });
+  ta.addEventListener('input', function () { id('cnt').textContent = ta.value.length + '/' + info.batas.deskripsi; });
+  form.appendChild(ta); form.appendChild(el('div', { class: 'hint', id: 'cnt', text: '0/' + info.batas.deskripsi }));
+  form.appendChild(el('div', { style: 'height:16px' }));
+  // foto
+  form.appendChild(el('label', { class: 'lbl', text: T.foto }));
+  var inFoto = el('input', { type: 'file', id: 'in_foto', accept: 'image/jpeg,image/png', multiple: 'multiple' });
+  inFoto.addEventListener('change', function () { tambahFoto(inFoto.files); inFoto.value = ''; });
+  form.appendChild(el('label', { class: 'pick' }, [inFoto, el('span', { text: '📷 ' + f(T.fotoPilih, info.batas.foto) })]));
+  form.appendChild(el('div', { class: 'hint', text: f(T.fotoHint, Math.round(info.batas.fotoByte / 1000000)) }));
+  form.appendChild(el('div', { class: 'thumbs', id: 'thumbs' }));
+  form.appendChild(el('div', { style: 'height:16px' }));
+  // dokumen
+  form.appendChild(el('label', { class: 'lbl', text: T.dok }));
+  var inDok = el('input', { type: 'file', id: 'in_dok', accept: '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png', multiple: 'multiple' });
+  inDok.addEventListener('change', function () { tambahDok(inDok.files); inDok.value = ''; });
+  form.appendChild(el('label', { class: 'pick' }, [inDok, el('span', { text: '📄 ' + f(T.dokPilih, info.batas.dok) })]));
+  form.appendChild(el('div', { class: 'hint', text: f(T.dokHint, Math.round(info.batas.dokByte / 1000000)) }));
+  form.appendChild(el('ul', { class: 'files', id: 'files' }));
+  form.appendChild(el('div', { class: 'hp', 'aria-hidden': 'true' }, [el('input', { type: 'text', id: 'situs', tabindex: '-1', autocomplete: 'off' })]));
+  form.appendChild(el('div', { class: 'err-msg', id: 'err', role: 'alert' }));
+  form.appendChild(el('button', { type: 'submit', class: 'btn', id: 'btn', text: tambahan ? T.kirimTambahan : T.kirim }));
+  app.appendChild(form);
+  perbaruiLabel();
+}
+
+function mewakili() { var c = id('mewakili'); return !!(c && c.checked); }
+function perbaruiLabel() {
+  var wajib = mewakili() && !info.bersama;
+  var l = id('lbl_uraian'); l.textContent = '';
+  l.appendChild(document.createTextNode(wajib ? T.uraianWajib : T.uraianOpsi));
+  if (wajib) { var s = el('span', { text: ' *' }); s.style.color = 'var(--err)'; l.appendChild(s); }
+}
+function setErr(m) { id('err').textContent = m || ''; }
+
+// ---------- foto: dikecilkan di peramban (maks. 1600px, JPEG) ----------
+function kecilkan(file, m, q) {          // hanya dipakai bila foto melebihi batas ukuran / pengiriman asli gagal
+  m = m || 4096; q = q || 0.92;
+  return new Promise(function (ok, gagal) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, m / Math.max(w, h));
+      var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      var d = c.toDataURL('image/jpeg', q);
+      ok({ name: file.name.replace(/\.[^.]*$/, '') + '.jpg', dataUrl: d, base64: d.split(',')[1] });
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); gagal(new Error(file.name)); };
+    img.src = url;
+  });
+}
+function namaFotoOk(file) { return /^image\/(jpeg|png)$/.test(file.type) || (!file.type && /\.(jpe?g|png)$/i.test(file.name)); }
+function tambahFoto(list) {
+  setErr('');
+  var arr = Array.prototype.slice.call(list), sisa = info.batas.foto - fotos.length;
+  if (arr.length > sisa) { setErr(T.errMaks); arr = arr.slice(0, Math.max(sisa, 0)); }
+  arr.reduce(function (p, file) {
+    return p.then(function () {
+      if (!namaFotoOk(file)) { setErr(f(T.errFormat, file.name)); return; }
+      if (file.size <= info.batas.fotoByte) { fotos.push({ name: file.name, file: file, thumb: URL.createObjectURL(file) }); gambarFoto(); return; }   // ukuran asli
+      return kecilkan(file, 4096, 0.92).then(function (x) {
+        setErr(f(T.fotoDikecilkan, file.name, Math.round(info.batas.fotoByte / 1000000)));
+        fotos.push({ name: x.name, base64: x.base64, thumb: x.dataUrl }); gambarFoto();
+      }, function (e) { setErr(f(T.errBaca, e.message)); });
+    });
+  }, Promise.resolve());
+}
+function gambarFoto() {
+  var box = id('thumbs'); box.textContent = '';
+  fotos.forEach(function (x, i) {
+    var im = el('img', { src: x.thumb, alt: x.name, loading: 'lazy' });
+    var b = el('button', { type: 'button', class: 'x', 'aria-label': T.hapus + ' ' + x.name, text: '\u00D7' });
+    b.addEventListener('click', function () { if (sibuk) return; if (x.file) { try { URL.revokeObjectURL(x.thumb); } catch (e) {} } fotos.splice(i, 1); gambarFoto(); });
+    box.appendChild(el('div', { class: 'thumb' }, [im, b]));
+  });
+}
+
+// ---------- dokumen ----------
+function ukuran(n) { return n > 1000000 ? (n / 1000000).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB'; }
+function tambahDok(list) {
+  setErr('');
+  var arr = Array.prototype.slice.call(list), sisa = info.batas.dok - dokumen.length;
+  if (arr.length > sisa) { setErr(T.errMaks); arr = arr.slice(0, Math.max(sisa, 0)); }
+  arr.forEach(function (file) {
+    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (EXT_DOK.indexOf(ext) === -1) return setErr(f(T.errFormat, file.name));
+    if (file.size > info.batas.dokByte) return setErr(f(T.errUkuran, file.name));
+    var fr = new FileReader();
+    fr.onload = function () { dokumen.push({ name: file.name, size: file.size, base64: String(fr.result).split(',')[1] || '' }); gambarDok(); };
+    fr.onerror = function () { setErr(f(T.errBaca, file.name)); };
+    fr.readAsDataURL(file);
+  });
+}
+function gambarDok() {
+  var ul = id('files'); ul.textContent = '';
+  dokumen.forEach(function (x, i) {
+    var b = el('button', { type: 'button', class: 'x', 'aria-label': T.hapus + ' ' + x.name, text: '×' });
+    b.addEventListener('click', function () { if (sibuk) return; dokumen.splice(i, 1); gambarDok(); });
+    ul.appendChild(el('li', {}, [el('span', { class: 'nm', text: x.name }), el('span', { class: 'sz', text: ukuran(x.size) }), b]));
+  });
+}
+
+// ---------- kirim bertahap (tiap berkas satu panggilan; dapat dilanjutkan bila gagal) ----------
+var antrean = [], langkah = [];
+function kirim() {
+  if (sibuk) return;
+  setErr('');
+  var teks = id('uraian').value.trim(), wakil = mewakili() && !info.bersama;
+  if (wakil && teks.length < info.batas.minDeskripsi) return setErr(f(T.errUraian, info.batas.minDeskripsi));
+  if (!wakil && !teks && !fotos.length && !dokumen.length) return setErr(T.errKosong);
+  antrean = [];
+  fotos.forEach(function (x) { antrean.push({ jenis: 'foto', name: x.name, file: x.file || null, base64: x.base64 || null, ok: false }); });
+  dokumen.forEach(function (x) { antrean.push({ jenis: 'dokumen', name: x.name, base64: x.base64, ok: false }); });
+  laporanId = ''; tahap = 0;
+  window._data = { deskripsi: teks, mewakili: wakil, situs: id('situs').value };
+  tampilProgres();
+  lanjut();
+}
+function tampilProgres() {
+  var app = id('app'); app.textContent = '';
+  var ul = el('ul', { class: 'progress', id: 'prog', 'aria-live': 'polite' });
+  langkah = [{ t: T.pMulai }].concat(antrean.map(function (a) { return { t: f(T.pBerkas, a.name) }; })).concat([{ t: T.pSelesai }]);
+  langkah.forEach(function (l, i) { l.li = el('li', { text: l.t }); ul.appendChild(l.li); });
+  app.appendChild(el('div', { class: 'card' }, [ul, el('div', { class: 'err-msg', id: 'err2', role: 'alert' }), el('button', { class: 'btn', id: 'ulang', style: 'display:none;margin-top:12px', type: 'button', text: T.coba })]));
+  id('ulang').addEventListener('click', function () { id('err2').textContent = ''; id('ulang').style.display = 'none'; lanjut(); });
+}
+function siapkanBase64(a) {            // foto asli dibaca saat akan dikirim (hemat memori di HP)
+  if (a.base64) return Promise.resolve(a.base64);
+  return new Promise(function (ok, gagal) {
+    var fr = new FileReader();
+    fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); };
+    fr.onerror = function () { gagal(new Error('baca')); };
+    fr.readAsDataURL(a.file);
+  });
+}
+function tandai(i, kelas, prefix) { var l = langkah[i]; if (!l) return; l.li.className = kelas; l.li.textContent = (prefix || '') + l.t; }
+function gagalLangkah(i, msg) {
+  sibuk = false; tandai(i, 'bad', '✗ ');
+  id('err2').textContent = f(T.gagal, msg); id('ulang').style.display = '';
+}
+function lanjut() {
+  sibuk = true;
+  if (!laporanId) {                                   // langkah 0: buat laporan
+    tandai(0, 'now', '▶ ');
+    return run('formLaporanMulai', [TOKEN, window._data], function (r) {
+      if (!r || !r.success) return gagalLangkah(0, (r && r.message) || '');
+      laporanId = r.laporanId; tandai(0, 'done', '✓ '); lanjut();
+    }, function (m) { gagalLangkah(0, m); });
+  }
+  var i = antrean.findIndex(function (a) { return !a.ok; });
+  if (i !== -1) {                                     // langkah berkas
+    tandai(i + 1, 'now', '▶ ');
+    var a = antrean[i];
+    return siapkanBase64(a).then(function (b64) {
+      run('formLaporanBerkas', [TOKEN, laporanId, { jenis: a.jenis, name: a.name, base64: b64 }], function (r) {
+        if (!r || !r.success) return gagalLangkah(i + 1, (r && r.message) || '');
+        a.ok = true; if (a.file) a.base64 = null; tandai(i + 1, 'done', '✓ '); lanjut();
+      }, function (m) {
+        if (a.jenis === 'foto' && a.file && !a.kecil) {            // pengiriman ukuran asli gagal di jalur kirim: coba sekali dengan versi kualitas tinggi
+          return kecilkan(a.file, 4096, 0.92).then(function (x) { a.kecil = true; a.base64 = x.base64; a.name = x.name; lanjut(); }, function () { gagalLangkah(i + 1, m); });
+        }
+        gagalLangkah(i + 1, m);
+      });
+    }, function () { gagalLangkah(i + 1, T.errBaca); });
+  }
+  var akhir = langkah.length - 1;                      // langkah terakhir: selesai
+  tandai(akhir, 'now', '▶ ');
+  run('formLaporanSelesai', [TOKEN, laporanId], function (r) {
+    if (!r || !r.success) return gagalLangkah(akhir, (r && r.message) || '');
+    sibuk = false; tandai(akhir, 'done', '✓ '); selesai();
+  }, function (m) { gagalLangkah(akhir, m); });
+}
+function selesai() {
+  var app = id('app'); app.textContent = '';
+  var b = el('button', { class: 'btn ghost', type: 'button', text: T.tambahLagi });
+  b.addEventListener('click', function () { fotos = []; dokumen = []; antrean = []; laporanId = ''; id('app').textContent = ''; app.appendChild(el('div', { class: 'card center' }, [el('span', { class: 'spin' })])); muat(); });
+  app.appendChild(el('div', { class: 'card center' }, [el('div', { class: 'big', 'aria-hidden': 'true', text: '✅' }), el('h2', { text: T.terimaKasih, style: 'margin:0 0 6px' }), el('div', { text: T.terkirim }), el('div', { class: 'hint', text: T.tutup }), b]));
+}
+muat();
+</script>
+</body>
+</html>

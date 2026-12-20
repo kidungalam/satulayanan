@@ -1,0 +1,76 @@
+                <!-- ══════════════ SURAT TUGAS: MONITORING ══════════════ -->
+                <div id="menu-st-monitoring" class="app-section">
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title"><i class="bi bi-clipboard-check text-warning me-2"></i>Monitoring Surat Tugas</div>
+                            <div class="page-sub">Pantau status, kirim Surat Tugas ke peminta, dan kirim pengingat ke peserta.</div>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="loadTabelSuratTugasMonitoring()"><i class="bi bi-arrow-clockwise me-1"></i>Segarkan</button>
+                    </div>
+                    <div id="info-otomasi-st" class="alert alert-light border py-2 px-3 mb-2" style="font-size:.8rem;display:none;"></div>
+                    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+                        <input type="text" id="stm_search" class="form-control form-control-sm" placeholder="🔍 Cari judul / ID..." style="width:210px;" oninput="renderPage('stm')">
+                        <select id="stm_filter_email" class="form-select form-select-sm" style="width:155px;" onchange="renderPage('stm')">
+                            <option value="">Semua Status Email</option>
+                            <option value="terkirim">Email Terkirim</option>
+                            <option value="belum">Belum Dikirim</option>
+                        </select>
+                        <select id="stm_filter_reminder" class="form-select form-select-sm" style="width:155px;" onchange="renderPage('stm')">
+                            <option value="">Semua Status Reminder</option>
+                            <option value="terkirim">Reminder Terkirim</option>
+                            <option value="belum">Belum Dikirim</option>
+                        </select>
+                        <select id="stm_filter_bulan" class="form-select form-select-sm" style="width:125px;" onchange="renderPage('stm')">
+                            <option value="">Semua Bulan</option>
+                            <option value="1">Januari</option>
+                            <option value="2">Februari</option>
+                            <option value="3">Maret</option>
+                            <option value="4">April</option>
+                            <option value="5">Mei</option>
+                            <option value="6">Juni</option>
+                            <option value="7">Juli</option>
+                            <option value="8">Agustus</option>
+                            <option value="9">September</option>
+                            <option value="10">Oktober</option>
+                            <option value="11">November</option>
+                            <option value="12">Desember</option>
+                        </select>
+                        <select id="stm_filter_tahun" class="form-select form-select-sm" style="width:105px;" onchange="renderPage('stm')">
+                            <option value="">Semua Tahun</option>
+                        </select>
+                    </div>
+                    <div class="custom-card p-0">
+                        <div class="table-wrap">
+                            <table class="simrapat-table" style="min-width:1150px;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:100px;text-align:center;">ID ST</th>
+                                        <th style="width:200px;text-align:center;">Judul Kegiatan</th>
+                                        <th style="width:150px;text-align:center;">Email Peminta</th>
+                                        <th style="width:130px;text-align:center;">Kirim Berkas / Pengingat</th>
+                                        <th style="width:150px;text-align:center;">Laporan SPPD</th>
+                                        <th style="width:150px;text-align:center;">Status Penugasan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-st-monitoring">
+                                    <tr>
+                                        <td colspan="6" class="text-center text-muted py-4">Memuat data...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="pagination-bar px-3">
+                            <div class="d-flex align-items-center gap-2"><span class="page-info" id="stm_page_info"></span></div>
+                            <div class="d-flex align-items-center gap-2"><select class="per-page-sel" id="stm_per_page" onchange="changePerPage('stm')">
+                                    <option value="10">10/hal</option>
+                                    <option value="20">20/hal</option>
+                                    <option value="50">50/hal</option>
+                                    <option value="100">100/hal</option>
+                                </select>
+                                <div class="page-btns" id="stm_page_btns"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+

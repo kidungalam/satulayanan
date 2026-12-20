@@ -1,0 +1,569 @@
+                <!-- ======================== MENU DASHBOARD ======================== -->
+                <div id="menu-dashboard" class="app-section active">
+                    <div class="pgn-box"></div>
+
+                    <!-- HEADER DASHBOARD -->
+                    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                        <div>
+                            <div class="page-title">Halo, <span id="dash_user_name" class="text-primary">User</span>! 👋</div>
+                            <div class="page-sub">Ringkasan Statistik.</div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <select id="autoRefreshControl" class="form-select form-select-sm" style="width:155px;">
+                                <option value="0">🔄 Manual</option>
+                                <option value="30000">⚡ 30 Detik</option>
+                                <option value="60000">🕐 1 Menit</option>
+                                <option value="300000">🕔 5 Menit</option>
+                            </select>
+                            <button class="btn btn-gradient btn-sm" onclick="loadDashboardData()">
+                                <i class="bi bi-cloud-arrow-down me-1"></i>Segarkan
+                            </button>
+                        </div>
+                    </div>
+
+                                        <div class="d-flex flex-wrap gap-2 mb-3" id="dash-tabs">
+                        <button type="button" class="btn dash-tab active" data-tab="ringkasan" onclick="switchDashTab('ringkasan', this)"><i class="bi bi-speedometer2 me-1"></i>Ringkasan</button>
+                        <button type="button" class="btn dash-tab" data-tab="rapat" onclick="switchDashTab('rapat', this)"><i class="bi bi-calendar3 me-1"></i>Rapat</button>
+                        <button type="button" class="btn dash-tab" data-tab="st" onclick="switchDashTab('st', this)"><i class="bi bi-file-earmark-text me-1"></i>Surat Tugas</button>
+                        <button type="button" class="btn dash-tab" data-tab="panitia" onclick="switchDashTab('panitia', this)"><i class="bi bi-people me-1"></i>Panitia</button>
+                        <button type="button" class="btn dash-tab" data-tab="layanan" id="dash-tab-layanan" style="display:none;" onclick="switchDashTab('layanan', this)"><i class="bi bi-send-check me-1"></i>Layanan Surat</button>
+                        <button type="button" class="btn dash-tab" data-tab="kepadatan" onclick="switchDashTab('kepadatan', this)"><i class="bi bi-grid-3x3-gap me-1"></i>Kepadatan</button>
+                    </div>
+                    <div id="dtab-ringkasan" class="dash-pane active">
+<!-- ============================================================ -->
+                    <!-- =================== KELOMPOK RAPAT ========================== -->
+                    <!-- ============================================================ -->
+
+                    <!-- ============ PERLU TINDAKAN & AGENDA 7 HARI ============ -->
+                    <div class="row g-3 mb-4" id="dash-aksi-agenda">
+                        <div class="col-lg-6">
+                            <div class="custom-card p-3 h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="fw-bold mb-0" style="font-size:.88rem;"><i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>Perlu Tindakan</h6>
+                                    <span class="badge bg-secondary" id="tindakan_total">0</span>
+                                </div>
+                                <div id="tindakan-list" style="max-height:340px;overflow-y:auto;"><div class="text-muted" style="font-size:.8rem;">Memuat...</div></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="custom-card p-3 h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="fw-bold mb-0" style="font-size:.88rem;"><i class="bi bi-calendar-week text-primary me-1"></i>Agenda 7 Hari ke Depan</h6>
+                                    <span class="text-muted" style="font-size:.72rem;" id="agenda_rentang"></span>
+                                </div>
+                                <div class="mb-2" style="font-size:.7rem;">
+                                    <span class="me-2"><i class="bi bi-circle-fill" style="color:#667eea;font-size:.55rem;"></i> Rapat</span>
+                                    <span class="me-2"><i class="bi bi-circle-fill" style="color:#ed8936;font-size:.55rem;"></i> Surat Tugas</span>
+                                    <span><i class="bi bi-circle-fill" style="color:#38b2ac;font-size:.55rem;"></i> Panitia</span>
+                                </div>
+                                <div id="agenda-list" style="max-height:310px;overflow-y:auto;"><div class="text-muted" style="font-size:.8rem;">Memuat...</div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ============ RINGKASAN PERIODE (filter global + perbandingan) ============ -->
+                    <div class="custom-card p-3 mb-3" id="dash-periode">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <h6 class="fw-bold mb-0" style="font-size:.88rem;"><i class="bi bi-graph-up-arrow text-success me-1"></i>Ringkasan Periode <span class="text-muted fw-normal" style="font-size:.72rem;" id="dp_label"></span></h6>
+                            <div class="d-flex gap-2 flex-wrap align-items-center">
+                                <select id="dp_tahun" class="form-select form-select-sm" style="width:100px;" onchange="ubahPeriodeDashboard()"></select>
+                                <select id="dp_bulan" class="form-select form-select-sm" style="width:135px;" onchange="ubahPeriodeDashboard()"><option value="0">Semua Bulan</option><option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option><option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option><option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select>
+                                <select id="dp_banding" class="form-select form-select-sm" style="width:185px;" onchange="ubahPeriodeDashboard()">
+                                    <option value="sebelumnya">Bandingkan: periode sebelumnya</option>
+                                    <option value="tahunlalu">Bandingkan: tahun lalu</option>
+                                </select>
+                                <button type="button" class="btn btn-sm btn-outline-danger" id="btn-buka-snapshot" onclick="toggleSnapshot()"><i class="bi bi-file-earmark-pdf me-1"></i>Snapshot PDF</button>
+                            </div>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size:.7rem;">Mengubah periode juga menyaring tabel pada tab Rapat dan Surat Tugas. Bulan "Semua Bulan" membandingkan tahun penuh dengan tahun lalu.</div>
+                        <div id="dp-snapshot" class="border rounded p-3 mt-2" style="display:none;background:#f8fafc;">
+                            <div class="fw-bold mb-1" style="font-size:.82rem;"><i class="bi bi-file-earmark-pdf text-danger me-1"></i>Snapshot PDF untuk Pimpinan</div>
+                            <div class="text-muted mb-2" style="font-size:.72rem;">PDF memuat ringkasan periode yang dipilih di atas (indikator, tren, kepatuhan laporan, dan bagian di bawah). Berkas bersifat <b>privat</b>: hanya Anda dan penerima email yang dapat membukanya.</div>
+                            <div class="d-flex flex-wrap gap-3 mb-2" style="font-size:.8rem;">
+                                <label><input type="checkbox" class="form-check-input me-1" id="snap_tindakan" checked>Perlu Tindakan &amp; Agenda</label>
+                                <label><input type="checkbox" class="form-check-input me-1" id="snap_beban" checked>Beban pegawai</label>
+                                <label><input type="checkbox" class="form-check-input me-1" id="snap_heat" checked>Kepadatan jadwal</label>
+                            </div>
+                            <div id="snap-email-wrap" class="mb-2"><input type="text" class="form-control form-control-sm" id="snap_email" placeholder="Kirim ke email (opsional; pisahkan dengan koma, maks. 10)"></div>
+                            <div class="d-flex gap-2 align-items-center flex-wrap"><button type="button" class="btn btn-sm btn-danger" id="btn-snapshot" onclick="buatSnapshotUI()"><i class="bi bi-file-earmark-pdf me-1"></i>Buat PDF</button><span class="text-muted" style="font-size:.7rem;" id="snap-status"></span></div>
+                            <div id="snap-hasil" class="mt-2"></div>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3" id="kpi-grid"></div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-lg-7">
+                            <div class="custom-card p-3 h-100">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="fw-bold mb-0" style="font-size:.85rem;"><i class="bi bi-graph-up text-primary me-1"></i>Tren Kegiatan per Bulan <span style="font-size:.65rem;font-weight:400;color:var(--text-muted);">(tahun dipilih vs tahun lalu)</span></h6>
+                                    <select id="dp_seri" class="form-select form-select-sm" style="width:130px;" onchange="renderYoY()">
+                                        <option value="semua">Semua kegiatan</option><option value="rapat">Rapat</option><option value="st">Surat Tugas</option><option value="stp">Panitia</option>
+                                    </select>
+                                </div>
+                                <div class="chart-container"><canvas id="lineChartYoY"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-clipboard2-check text-success me-1"></i>Kepatuhan Laporan Surat Tugas</h6>
+                                <div class="chart-container" style="height:140px;"><canvas id="gaugeKepatuhan"></canvas></div>
+                                <div class="text-center fw-semibold mb-2" style="font-size:.78rem;" id="kepatuhan_teks"></div>
+                                <div class="text-muted" style="font-size:.68rem;">Kepatuhan per bulan (tahun dipilih)</div>
+                                <div class="chart-container" style="height:110px;"><canvas id="lineChartKepatuhan"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3" id="beban-wrap">
+                        <div class="col-12">
+                            <div class="custom-card p-3">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-person-workspace text-warning me-1"></i>Beban Kegiatan Pegawai <span style="font-size:.65rem;font-weight:400;color:var(--text-muted);" id="beban_judul">(10 teratas pada periode)</span></h6>
+                                <div class="chart-container" style="height:340px;"><canvas id="barChartBeban"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                    </div> <!-- /dtab-ringkasan -->
+                    <div id="dtab-rapat" class="dash-pane">
+
+                    <!-- STATISTIK RAPAT -->
+                    <h6 class="fw-bold mb-3" style="font-size:.9rem; border-bottom:2px solid var(--border); padding-bottom:6px;">
+                        <i class="bi bi-calendar3 text-primary me-1"></i>Statistik Rapat
+                    </h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-blue">
+                                <div class="stat-icon"><i class="bi bi-calendar3"></i></div>
+                                <div class="stat-num" id="dash_total">0</div>
+                                <div class="stat-label">Total Rapat</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-purple">
+                                <div class="stat-icon"><i class="bi bi-calendar-check"></i></div>
+                                <div class="stat-num" id="dash_h0">0</div>
+                                <div class="stat-label">Hari Ini</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-orange">
+                                <div class="stat-icon"><i class="bi bi-calendar-event"></i></div>
+                                <div class="stat-num" id="dash_h1">0</div>
+                                <div class="stat-label">Besok</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-green">
+                                <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
+                                <div class="stat-num" id="dash_selesai">0</div>
+                                <div class="stat-label">Selesai</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-red">
+                                <div class="stat-icon"><i class="bi bi-x-circle"></i></div>
+                                <div class="stat-num" id="dash_batal">0</div>
+                                <div class="stat-label">Dibatalkan</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-teal">
+                                <div class="stat-icon"><i class="bi bi-clock-history"></i></div>
+                                <div class="stat-num" id="dash_direncanakan">0</div>
+                                <div class="stat-label">Direncanakan</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- GRAFIK RAPAT -->
+                    <h6 class="fw-bold mb-3" style="font-size:.9rem; border-bottom:2px solid var(--border); padding-bottom:6px;">
+                        <i class="bi bi-bar-chart-fill text-info me-1"></i>Visualisasi Rapat
+                    </h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-pie-chart-fill text-warning me-1"></i>Status Rapat</h6>
+                                <div class="chart-container"><canvas id="pieChartStatus"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-bar-chart-fill text-primary me-1"></i>Metode Rapat</h6>
+                                <div class="chart-container"><canvas id="barChartMetode"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-graph-up-arrow text-success me-1"></i>Tren per Bulan</h6>
+                                <div class="chart-container"><canvas id="lineChartBulan"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TABEL RAPAT -->
+                    <div class="custom-card p-3 mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                            <h6 class="fw-bold mb-0" style="font-size:.88rem;">
+                                <i class="bi bi-table text-success me-1"></i>Data Seluruh Rapat
+                            </h6>
+                            <div class="d-flex gap-2 flex-wrap align-items-center">
+                                <select id="dash_filter_bulan" class="form-select form-select-sm" style="width:125px;" onchange="renderPage('dash')">
+                                    <option value="">Semua Bulan</option>
+                                    <option value="1">Januari</option>
+                                    <option value="2">Februari</option>
+                                    <option value="3">Maret</option>
+                                    <option value="4">April</option>
+                                    <option value="5">Mei</option>
+                                    <option value="6">Juni</option>
+                                    <option value="7">Juli</option>
+                                    <option value="8">Agustus</option>
+                                    <option value="9">September</option>
+                                    <option value="10">Oktober</option>
+                                    <option value="11">November</option>
+                                    <option value="12">Desember</option>
+                                </select>
+                                <select id="dash_filter_tahun" class="form-select form-select-sm" style="width:105px;" onchange="renderPage('dash')">
+                                    <option value="">Semua Tahun</option>
+                                </select>
+                                <select id="dash_filter_status" class="form-select form-select-sm" style="width:130px;" onchange="renderPage('dash')">
+                                    <option value="">Semua Status</option>
+                                    <option value="direncanakan">Direncanakan</option>
+                                    <option value="selesai">Selesai</option>
+                                    <option value="batal">Batal</option>
+                                </select>
+                                <select id="dash_filter_tipe" class="form-select form-select-sm" style="width:120px;" onchange="renderPage('dash')">
+                                    <option value="">Semua Metode</option>
+                                    <option value="online">Online</option>
+                                    <option value="offline">Offline</option>
+                                    <option value="blended">Blended</option>
+                                </select>
+                                <input type="text" id="dash_search" class="form-control form-control-sm" placeholder="🔍 Cari..." style="width:150px;" oninput="renderPage('dash')">
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="simrapat-table" style="width:100%;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:130px;text-align:center;">ID Rapat</th>
+                                        <th style="width:230px;text-align:center;">Nama Agenda & Waktu</th>
+                                        <th style="width:130px;text-align:center;">Tempat</th>
+                                        <th style="width:120px;text-align:center;">Pengundang</th>
+                                        <th style="width:70px;text-align:center;">Peserta</th>
+                                        <th style="width:90px;text-align:center;">Metode</th>
+                                        <th style="width:110px;text-align:center;">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-dashboard-recent">
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted py-4">
+                                            <span class="spinner-border spinner-border-sm"></span> Memuat...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="pagination-bar">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="page-info" id="dash_page_info"></span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <select class="per-page-sel" id="dash_per_page" onchange="changePerPage('dash')">
+                                    <option value="10">10/hal</option>
+                                    <option value="20">20/hal</option>
+                                    <option value="50">50/hal</option>
+                                    <option value="100">100/hal</option>
+                                </select>
+                                <div class="page-btns" id="dash_page_btns"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ============================================================ -->
+                    <!-- =================== DELIMETER ================================ -->
+                    <!-- ============================================================ -->
+                    <div class="my-4 text-center text-muted" style="border-top:3px double var(--border); padding-top:16px;">
+                        <i class="bi bi-arrow-down-circle-fill" style="font-size:1.4rem; color:var(--primary);"></i>
+                        <span style="font-size:.85rem; font-weight:700; letter-spacing:.15em; margin:0 12px; color:var(--text-muted);">
+                            SURAT TUGAS
+                        </span>
+                        <i class="bi bi-arrow-down-circle-fill" style="font-size:1.4rem; color:var(--primary);"></i>
+                    </div>
+
+                                        </div> <!-- /dtab-rapat -->
+                    <div id="dtab-st" class="dash-pane">
+<!-- ============================================================ -->
+                    <!-- =================== KELOMPOK SURAT TUGAS ==================== -->
+                    <!-- ============================================================ -->
+
+                    <!-- STATISTIK SURAT TUGAS -->
+                    <h6 class="fw-bold mb-3" style="font-size:.9rem; border-bottom:2px solid var(--border); padding-bottom:6px;">
+                        <i class="bi bi-file-earmark-text text-success me-1"></i>Statistik Surat Tugas
+                    </h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-blue" onclick="window.location.href='#menu-st-input'" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-file-earmark-text"></i></div>
+                                <div class="stat-num" id="st_total">0</div>
+                                <div class="stat-label">Total ST</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-purple" onclick="window.location.href='#menu-st-input'" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-calendar-month"></i></div>
+                                <div class="stat-num" id="st_bulan_ini">0</div>
+                                <div class="stat-label">Bulan Ini</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-orange" onclick="window.location.href='#menu-st-monitoring'" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-clock"></i></div>
+                                <div class="stat-num" id="st_aktif">0</div>
+                                <div class="stat-label">Aktif</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-red" onclick="window.location.href='#menu-st-generate'" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-file-earmark-x"></i></div>
+                                <div class="stat-num" id="st_belum_gen">0</div>
+                                <div class="stat-label">Belum Generate</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-teal" onclick="window.location.href='#menu-st-monitoring'" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-envelope-slash"></i></div>
+                                <div class="stat-num" id="st_belum_kirim">0</div>
+                                <div class="stat-label">Belum Kirim Email</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <div class="stat-card stat-green" onclick="window.location.href='#menu-st-input'" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-people"></i></div>
+                                <div class="stat-num" id="st_rata_peserta">0</div>
+                                <div class="stat-label">Rata-rata Peserta</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- GRAFIK SURAT TUGAS -->
+                    <h6 class="fw-bold mb-3" style="font-size:.9rem; border-bottom:2px solid var(--border); padding-bottom:6px;">
+                        <i class="bi bi-file-earmark-bar-graph text-success me-1"></i>Visualisasi Surat Tugas
+                    </h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-pie-chart-fill text-warning me-1"></i>Status Surat Tugas</h6>
+                                <div class="chart-container"><canvas id="pieChartST"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-bar-chart-fill text-primary me-1"></i>Tren Surat Tugas per Bulan <span style="font-size:.65rem;font-weight:400;color:var(--text-muted);">(Tahun Ini)</span></h6>
+                                <div class="chart-container"><canvas id="barChartST"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TABEL SURAT TUGAS -->
+                    <div class="custom-card p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                            <h6 class="fw-bold mb-0" style="font-size:.88rem;">
+                                <i class="bi bi-table text-primary me-1"></i>Data Surat Tugas Terbaru
+                            </h6>
+                            <div class="d-flex gap-2 flex-wrap align-items-center">
+                                <select id="dash_st_filter_bulan" class="form-select form-select-sm" style="width:125px;" onchange="renderPage('dash_st')">
+                                    <option value="">Semua Bulan</option>
+                                    <option value="1">Januari</option>
+                                    <option value="2">Februari</option>
+                                    <option value="3">Maret</option>
+                                    <option value="4">April</option>
+                                    <option value="5">Mei</option>
+                                    <option value="6">Juni</option>
+                                    <option value="7">Juli</option>
+                                    <option value="8">Agustus</option>
+                                    <option value="9">September</option>
+                                    <option value="10">Oktober</option>
+                                    <option value="11">November</option>
+                                    <option value="12">Desember</option>
+                                </select>
+                                <select id="dash_st_filter_tahun" class="form-select form-select-sm" style="width:105px;" onchange="renderPage('dash_st')">
+                                    <option value="">Semua Tahun</option>
+                                </select>
+                                <select id="dash_st_filter_status" class="form-select form-select-sm" style="width:130px;" onchange="renderPage('dash_st')">
+                                    <option value="">Semua Status</option>
+                                    <option value="direncanakan">Direncanakan</option>
+                                    <option value="tergenerate">Tergenerate</option>
+                                    <option value="terlaksana">Terlaksana</option>
+                                    <option value="batal">Batal</option>
+                                </select>
+                                <input type="text" id="dash_st_search" class="form-control form-control-sm" placeholder="🔍 Cari judul / ID..." style="width:170px;" oninput="renderPage('dash_st')">
+                                <button class="btn btn-sm btn-outline-primary" onclick="loadTabelSuratTugasDashboard()">
+                                    <i class="bi bi-arrow-clockwise me-1"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="simrapat-table" style="min-width:800px;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:100px;text-align:center;">ID ST</th>
+                                        <th style="width:200px;text-align:center;">Judul Kegiatan</th>
+                                        <th style="width:110px;text-align:center;">Tanggal</th>
+                                        <th style="width:100px;text-align:center;">Tempat</th>
+                                        <th style="width:100px;text-align:center;">Peminta</th>
+                                        <th style="width:60px;text-align:center;">Peserta</th>
+                                        <th style="width:100px;text-align:center;">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabel-dashboard-st">
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted py-4">
+                                            <span class="spinner-border spinner-border-sm"></span> Memuat...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="pagination-bar">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="page-info" id="dash_st_page_info"></span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <select class="per-page-sel" id="dash_st_per_page" onchange="changePerPage('dash_st')">
+                                    <option value="10">10/hal</option>
+                                    <option value="20">20/hal</option>
+                                    <option value="50">50/hal</option>
+                                    <option value="100">100/hal</option>
+                                </select>
+                                <div class="page-btns" id="dash_st_page_btns"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                                        </div> <!-- /dtab-st -->
+                    <div id="dtab-panitia" class="dash-pane">
+<!-- ============================================================ -->
+                    <!-- ============= KELOMPOK SURAT TUGAS PANITIA ================= -->
+                    <!-- ============================================================ -->
+                    <h6 class="fw-bold mb-3 mt-4" style="font-size:.9rem; border-bottom:2px solid var(--border); padding-bottom:6px;">
+                        <i class="bi bi-people text-info me-1"></i>Statistik Surat Tugas Panitia
+                    </h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-md-4 col-lg">
+                            <div class="stat-card stat-teal" onclick="bukaMenu('st-panitia-list')" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-people"></i></div>
+                                <div class="stat-num" id="stp_total">0</div>
+                                <div class="stat-label">Total STP</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg">
+                            <div class="stat-card stat-blue" onclick="bukaMenu('st-panitia-list')" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-calendar-month"></i></div>
+                                <div class="stat-num" id="stp_bulan_ini">0</div>
+                                <div class="stat-label">Bulan Ini</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg">
+                            <div class="stat-card stat-green" onclick="bukaMenu('st-panitia-list')" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-play-circle"></i></div>
+                                <div class="stat-num" id="stp_berlangsung">0</div>
+                                <div class="stat-label">Sedang Berlangsung</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg">
+                            <div class="stat-card stat-orange" onclick="bukaMenu('st-panitia-list')" style="cursor:pointer;">
+                                <div class="stat-icon"><i class="bi bi-file-earmark-x"></i></div>
+                                <div class="stat-num" id="stp_belum_gen">0</div>
+                                <div class="stat-label">Belum Generate</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-lg">
+                            <div class="stat-card stat-purple">
+                                <div class="stat-icon"><i class="bi bi-person-check"></i></div>
+                                <div class="stat-num" id="stp_rata_anggota">0</div>
+                                <div class="stat-label">Rata-rata Anggota</div>
+                            </div>
+                        </div>
+                    </div>
+                    <h6 class="fw-bold mb-3" style="font-size:.9rem; border-bottom:2px solid var(--border); padding-bottom:6px;">
+                        <i class="bi bi-bar-chart-line text-info me-1"></i>Visualisasi Surat Tugas Panitia
+                    </h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-pie-chart-fill text-warning me-1"></i>Posisi Waktu Kegiatan</h6>
+                                <div class="chart-container"><canvas id="pieChartSTP"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="col-md-8">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-bar-chart-fill text-primary me-1"></i>Tren Panitia per Bulan <span style="font-size:.65rem;font-weight:400;color:var(--text-muted);">(Tahun Ini)</span></h6>
+                                <div class="chart-container"><canvas id="barChartSTPBulan"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6" id="stp-tugas-wrap">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-diagram-3-fill text-info me-1"></i>Komposisi Tugas Panitia <span style="font-size:.65rem;font-weight:400;color:var(--text-muted);">(Tahun Ini)</span></h6>
+                                <div class="chart-container" style="height:300px;"><canvas id="barChartSTPTugas"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6" id="stp-top-wrap">
+                            <div class="custom-card p-3 h-100">
+                                <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-trophy-fill text-warning me-1"></i>10 Pegawai Paling Sering Jadi Panitia <span style="font-size:.65rem;font-weight:400;color:var(--text-muted);">(Tahun Ini)</span></h6>
+                                <div class="chart-container" style="height:300px;"><canvas id="barChartSTPTop"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    </div> <!-- /dtab-panitia -->
+                    <div id="dtab-layanan" class="dash-pane">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                            <div class="fw-bold" style="font-size:.92rem;"><i class="bi bi-send-check me-1" style="color:#0d9488;"></i>Ringkasan Layanan Surat</div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="dl_btn_antrean" onclick="lyKeMenu('layanan-antrean')"><i class="bi bi-inboxes me-1"></i>Buka antrean</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="dl_btn_legal" onclick="lyKeMenu('layanan-legal-antrean')"><i class="bi bi-patch-check me-1"></i>Antrean legalisasi</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="dl_btn_laporan" onclick="lyKeMenu('layanan-laporan')"><i class="bi bi-bar-chart-line me-1"></i>Laporan</button>
+                            </div>
+                        </div>
+                        <div id="dl_isi"><div class="text-muted small p-3">Memuat…</div></div>
+                    </div>
+                    <div id="dtab-kepadatan" class="dash-pane">
+                        <div class="custom-card p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <h6 class="fw-bold mb-0" style="font-size:.88rem;"><i class="bi bi-grid-3x3-gap-fill text-primary me-1"></i>Kepadatan Jadwal Rapat <span class="text-muted fw-normal" style="font-size:.72rem;" id="hm_label"></span></h6>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <select id="hm_rentang" class="form-select form-select-sm" style="width:175px;" onchange="loadHeatmap()">
+                                        <option value="3bulan">3 bulan terakhir</option>
+                                        <option value="6bulan" selected>6 bulan terakhir</option>
+                                        <option value="12bulan">12 bulan terakhir</option>
+                                        <option value="periode">Sesuai periode dashboard</option>
+                                        <option value="depan30">30 hari ke depan</option>
+                                    </select>
+                                    <select id="hm_metrik" class="form-select form-select-sm" style="width:150px;" onchange="loadHeatmap()">
+                                        <option value="rapat">Jumlah rapat</option>
+                                        <option value="peserta">Jumlah peserta</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="text-muted mt-1" style="font-size:.7rem;">Setiap sel menghitung rapat (selain Batal) yang berlangsung pada jam itu: rapat 09:00–10:30 mengisi sel 09 dan 10. Arahkan kursor ke sel untuk melihat rata-rata per minggu.</div>
+                        </div>
+                        <div id="hm-ringkas" class="mb-2"></div>
+                        <div class="custom-card p-3 mb-3">
+                            <div style="overflow-x:auto;">
+                                <table id="hm-tabel" class="w-100" style="border-collapse:separate;border-spacing:2px;font-size:.74rem;min-width:640px;"></table>
+                            </div>
+                            <div id="hm-legend" class="mt-2"></div>
+                        </div>
+                        <div class="custom-card p-3">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                <h6 class="fw-bold mb-0" style="font-size:.85rem;"><i class="bi bi-lightbulb-fill text-warning me-1"></i>Slot Paling Longgar</h6>
+                                <div class="d-flex gap-2 align-items-center flex-wrap">
+                                    <select id="hm_durasi" class="form-select form-select-sm" style="width:100px;" onchange="renderSlotLonggar()">
+                                        <option value="1">1 jam</option><option value="2" selected>2 jam</option><option value="3">3 jam</option><option value="4">4 jam</option>
+                                    </select>
+                                    <label class="form-check-label" style="font-size:.78rem;"><input type="checkbox" class="form-check-input me-1" id="hm_sabtu" onchange="renderSlotLonggar()">Termasuk Sabtu</label>
+                                </div>
+                            </div>
+                            <div id="hm-slot"><div class="text-muted" style="font-size:.8rem;">Buka tab ini untuk memuat data kepadatan.</div></div>
+                            <div class="text-muted mt-2" style="font-size:.7rem;">Saran memakai pola historis pada jam kerja 08:00–17:00 (Senin–Jumat). Tetap periksa bentrok peserta dan ruang saat menyimpan agenda.</div>
+                        </div>
+                    </div> <!-- /dtab-kepadatan -->
+                </div>
+                <!-- ======================== AKHIR MENU DASHBOARD ======================== -->
+

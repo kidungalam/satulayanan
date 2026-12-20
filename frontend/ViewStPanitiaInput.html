@@ -1,0 +1,125 @@
+                <!-- ══════════════ SURAT TUGAS PANITIA: INPUT ══════════════ -->
+                <div id="menu-st-panitia-input" class="app-section">
+                    <div class="page-title mb-1">
+                        <i class="bi bi-file-earmark-person text-success me-2"></i>Input Surat Tugas Panitia
+                    </div>
+                    <div class="page-sub mb-3">
+                        Daftarkan Surat Tugas Panitia untuk kegiatan kepanitiaan.
+                    </div>
+
+                    <div class="custom-card p-4 mb-4" style="max-width:960px;">
+                        <form id="formSuratTugasPanitia" onsubmit="handleFormSuratTugasPanitia(event)">
+                            <div class="d-flex align-items-center gap-2 flex-wrap mb-3 p-2 rounded" style="background:var(--bg-accent,#eef2ff);">
+                                <span class="small text-muted"><i class="bi bi-lightning-charge me-1"></i>Pintasan:</span>
+                                <button type="button" class="btn btn-sm btn-primary" onclick="bukaDariRapatSTP('lengkap')" title="Salin judul, tanggal, tempat, dan peserta dari rapat"><i class="bi bi-calendar2-check me-1"></i>Isi dari rapat</button>
+                                <span class="small text-muted">Atau gandakan surat lama lewat tombol Gandakan di daftar Surat Tugas Panitia.</span>
+                            </div>
+                            <div class="row g-3">
+                                <!-- Nomor Surat -->
+                                <div class="col-md-6">
+                                    <label class="form-label">Nomor Surat</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-envelope-paper"></i></span>
+                                        <input type="text" class="form-control" id="stp_nomor" placeholder="001/STP/VI/2026">
+                                    </div>
+                                </div>
+                                <!-- Tanggal Surat -->
+                                <div class="col-md-6">
+                                    <label class="form-label">Tanggal Surat</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-calendar-date"></i></span>
+                                        <input type="date" class="form-control" id="stp_tgl_surat">
+                                    </div>
+                                </div>
+                                <!-- Pejabat Pemberi Tugas -->
+                                <div class="col-md-6">
+                                    <label class="form-label">Pejabat Pemberi Tugas <span class="text-danger">*</span></label>
+                                    <select class="form-select select2-stp-pejabat" id="stp_pejabat_select" style="width:100%;" required></select>
+                                </div>
+                                <!-- Judul Penugasan -->
+                                <div class="col-md-6">
+                                    <label class="form-label">Judul Penugasan <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-card-heading"></i></span>
+                                        <input type="text" class="form-control" id="stp_judul" placeholder="Misal: Panitia Workshop KTI" required>
+                                    </div>
+                                </div>
+                                <!-- Tanggal Mulai -->
+                                <div class="col-md-6">
+                                    <label class="form-label">Tanggal Mulai <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-calendar-event"></i></span>
+                                        <input type="date" class="form-control" id="stp_tgl_mulai" required>
+                                    </div>
+                                </div>
+                                <!-- Tanggal Selesai -->
+                                <div class="col-md-6">
+                                    <label class="form-label">Tanggal Selesai <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-calendar-check"></i></span>
+                                        <input type="date" class="form-control" id="stp_tgl_selesai" required>
+                                    </div>
+                                </div>
+                                <!-- Tempat Tugas -->
+                                <div class="col-md-12">
+                                    <label class="form-label">Tempat Tugas <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+                                        <input type="text" class="form-control" id="stp_tempat" placeholder="Lokasi penugasan" required>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Bahasa Surat Tugas -->
+                            <div class="col-md-6">
+                                <label class="form-label">Bahasa Dokumen <span class="text-danger">*</span></label>
+                                <select class="form-select" id="stp_bahasa" required>
+                                    <option value="ID">Bahasa Indonesia</option>
+                                    <option value="EN">English</option>
+                                </select>
+                            </div>
+                            <!-- ====== INPUT PESERTA DINAMIS ====== -->
+                            <div class="mt-4">
+                                <h6 class="fw-bold mb-3" style="font-size:.9rem; border-bottom:1px solid var(--border); padding-bottom:6px;">
+                                    <i class="bi bi-people text-primary me-1"></i>Daftar Peserta
+                                </h6>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-sm" id="stp_peserta_table" style="font-size:.85rem; min-width:600px;">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:35px;text-align:center;">#</th>
+                                                <th style="width:35%;text-align:center;">Nama Peserta</th>
+                                                <th style="width:25%;text-align:center;">NIK</th>
+                                                <th style="width:30%;text-align:center;">Tugas</th>
+                                                <th style="width:40px;text-align:center;">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="stp_peserta_body">
+                                            <!-- Baris akan ditambahkan oleh JS -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="tambahBarisPesertaSTP()">
+                                    <i class="bi bi-plus-circle me-1"></i>Tambah Peserta
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary mt-2 ms-1" onclick="bukaImporPesertaSTP()" title="Salin peserta dan tugas dari surat tugas panitia yang sudah ada">
+                                    <i class="bi bi-box-arrow-in-down me-1"></i>Import dari panitia lain
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary mt-2 ms-1" onclick="bukaDariRapatSTP('peserta')" title="Salin peserta dari rapat"><i class="bi bi-calendar2-check me-1"></i>Import dari rapat</button>
+                                <button type="button" class="btn btn-sm btn-outline-success mt-2 ms-1" onclick="bukaKelompok('stp')" title="Pakai kelompok peserta tersimpan"><i class="bi bi-people me-1"></i>Kelompok</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary mt-2 ms-1" onclick="kpSimpanDariForm('stp')" title="Simpan pilihan peserta saat ini sebagai kelompok" aria-label="Simpan sebagai kelompok"><i class="bi bi-bookmark-plus"></i></button>
+                            </div>
+
+                            <input type="hidden" id="stp_edit_id">
+
+                            <div class="mt-3 d-flex gap-2 flex-wrap">
+                                <button type="submit" id="btn-simpan-stp" class="btn btn-gradient px-4">
+                                    <i class="bi bi-send-check me-2"></i>Simpan Surat Tugas Panitia
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary px-4" onclick="resetFormSuratTugasPanitia()">
+                                    <i class="bi bi-x-lg me-1"></i>Reset
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+

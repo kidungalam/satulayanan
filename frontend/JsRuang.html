@@ -1,0 +1,403 @@
+<script>
+        // ══════════════════════════════════════
+        // RUANG: helper bersama, ketersediaan, jadwal harian, kalender, integrasi form Rapat
+        // ══════════════════════════════════════
+        let _ruangAktif = null;
+        let _ruPesanPending = null;
+        let _ruCariTerakhir = null;
+        let _rjEv = [];
+        let _rkEv = {};
+        let _rkTahun = 0, _rkBulan = 0;
+        let _ruFormSiap = false;
+
+        const RU_WARNA = { rapat: '#667eea', pesan: '#ed8936', online: '#319795', lain: '#718096' };
+        const RU_HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        const RU_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        function ruP2(n) { return (n < 10 ? '0' : '') + n; }
+        function ruTglStr(d) { return d.getFullYear() + '-' + ruP2(d.getMonth() + 1) + '-' + ruP2(d.getDate()); }
+        function ruHariIniStr() { return ruTglStr(new Date()); }
+        function ruMenit(jam) { const p = String(jam || '').split(':'); return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0); }
+        function ruTglIndo(s) {
+            const p = String(s || '').split('-');
+            if (p.length !== 3) return String(s || '');
+            const d = new Date(+p[0], +p[1] - 1, +p[2]);
+            return RU_HARI[d.getDay()] + ', ' + (+p[2]) + ' ' + RU_BULAN[+p[1] - 1] + ' ' + p[0];
+        }
+        function ruWarnaEv(e) {
+            if (e.sumber === 'pesan') return RU_WARNA.pesan;
+            if (e.ruang) return RU_WARNA.rapat;
+            return String(e.tipe || '').toLowerCase() === 'online' ? RU_WARNA.online : RU_WARNA.lain;
+        }
+
+        // ---------- daftar ruang aktif (cache) ----------
+        function muatRuangAktif(cb, paksa) {
+            if (_ruangAktif && !paksa) { if (cb) cb(_ruangAktif); return; }
+            srv.withSuccessHandler(function(res) {
+                _ruangAktif = Array.isArray(res) ? res : [];
+                if (cb) cb(_ruangAktif);
+            }).withFailureHandler(function() { if (cb) cb(_ruangAktif || []); }).getRuangAktif();
+        }
+
+        function bukaMenu(id) {
+            const links = document.querySelectorAll('.sidebar .nav-link[onclick*="switchMenu"]');
+            for (let i = 0; i < links.length; i++) {
+                if ((links[i].getAttribute('onclick') || '').indexOf("switchMenu('" + id + "'") !== -1) { switchMenu(id, links[i]); return true; }
+            }
+            return false;
+        }
+
+        // ---------- pilih pegawai (daftar + "Lainnya") ----------
+        function isiPilihPegawai(prefix, defaultNama) {
+            const sel = document.getElementById(prefix + '_sel'), txt = document.getElementById(prefix + '_txt');
+            if (!sel || !txt) return;
+            const daftar = (typeof _daftarPegawai !== 'undefined' && _daftarPegawai) ? _daftarPegawai : [];
+            let h = '<option value="">— Pilih pegawai —</option>';
+            daftar.forEach(function(p) { h += '<option value="' + esc(p.nama) + '">' + esc(p.nama) + '</option>'; });
+            h += '<option value="__lain__">Lainnya (ketik sendiri)</option>';
+            sel.innerHTML = h;
+            txt.value = '';
+            const d = String(defaultNama || '').trim();
+            if (d) {
+                if (daftar.some(function(p) { return p.nama === d; })) sel.value = d;
+                else { sel.value = '__lain__'; txt.value = d; }
+            } else sel.value = '';
+            if (sel.classList.contains('select2-hidden-accessible')) $(sel).trigger('change.select2');
+            pilihPegawaiGanti(prefix);
+        }
+
+        // jadikan pilihan pegawai dapat dicari (select2), gaya sama dengan peminta Surat Tugas / pengundang Rapat
+        function aktifkanPilihPegawai(prefix) {
+            const sel = document.getElementById(prefix + '_sel');
+            if (!sel || sel.classList.contains('select2-hidden-accessible')) return;
+            const modal = sel.closest('.modal');
+            $(sel).select2({ placeholder: 'Ketik nama untuk mencari...', allowClear: true, width: '100%', dropdownParent: modal ? $(modal) : $(document.body) });
+        }
+        function pilihPegawaiGanti(prefix) {
+            const sel = document.getElementById(prefix + '_sel'), txt = document.getElementById(prefix + '_txt');
+            if (!sel || !txt) return;
+            const lain = sel.value === '__lain__';
+            txt.style.display = lain ? '' : 'none';
+            txt.required = lain;
+            if (lain) txt.focus();
+        }
+        function nilaiPilihPegawai(prefix) {
+            const sel = document.getElementById(prefix + '_sel'), txt = document.getElementById(prefix + '_txt');
+            if (!sel) return { nama: '', email: '' };
+            if (sel.value === '__lain__') return { nama: (txt.value || '').trim(), email: '' };
+            if (!sel.value) return { nama: '', email: '' };
+            const daftar = (typeof _daftarPegawai !== 'undefined' && _daftarPegawai) ? _daftarPegawai : [];
+            const f = daftar.filter(function(p) { return p.nama === sel.value; })[0];
+            return { nama: sel.value, email: (f && f.email) || '' };
+        }
+
+        // ══════════ KETERSEDIAAN ══════════
+        function initRuangStatus() {
+            if (!document.getElementById('rc_tgl').value) document.getElementById('rc_tgl').value = ruHariIniStr();
+            if (!document.getElementById('rc_mulai').value) document.getElementById('rc_mulai').value = '08:00';
+            if (!document.getElementById('rc_selesai').value) document.getElementById('rc_selesai').value = '09:00';
+            ruMuatPapan();
+        }
+
+        function ruMuatPapan() {
+            const box = document.getElementById('ru-papan');
+            box.innerHTML = '<div class="col-12 text-center text-primary py-4"><span class="spinner-border spinner-border-sm me-2"></span>Memuat status ruang...</div>';
+            srv.withSuccessHandler(function(res) {
+                if (!res || !res.success) { box.innerHTML = '<div class="col-12 text-center text-danger py-3">' + esc((res && res.message) || 'Gagal memuat.') + '</div>'; return; }
+                document.getElementById('ru-papan-info').textContent = 'Per ' + ruTglIndo(res.tanggal) + ', pukul ' + res.jam + '. Jam operasional ' + res.konfig.buka + '–' + res.konfig.tutup + '.';
+                if (!res.ruang.length) { box.innerHTML = '<div class="col-12 text-center text-muted py-4">Belum ada ruang aktif. Ruang diatur di menu Pengaturan Ruang.</div>'; return; }
+                const peta = { kosong: ['#38a169', 'Kosong', '#f0fff4', '#276749'], terisi: ['#e53e3e', 'Terisi', '#fff5f5', '#c53030'], tutup: ['#a0aec0', 'Tutup', '#edf2f7', '#4a5568'] };
+                box.innerHTML = res.ruang.map(function(r) {
+                    const c = peta[r.status] || peta.kosong;
+                    let isi = '';
+                    if (r.kini) isi += '<div style="font-size:.78rem;"><b>Sekarang:</b> ' + esc(r.kini.judul) + ' <span class="text-muted">(' + esc(r.kini.mulai) + '–' + esc(r.kini.akhir) + ')</span></div>';
+                    if (r.nanti) isi += '<div style="font-size:.78rem;"><b>Berikutnya:</b> ' + esc(r.nanti.judul) + ' <span class="text-muted">(' + esc(r.nanti.mulai) + '–' + esc(r.nanti.akhir) + ')</span></div>';
+                    if (!r.kini && !r.nanti) isi += '<div class="text-muted" style="font-size:.78rem;">Tidak ada kegiatan lagi hari ini.</div>';
+                    return '<div class="col-12 col-md-6 col-xl-4"><div class="custom-card p-3 h-100" style="border-left:5px solid ' + c[0] + ';">' +
+                        '<div class="d-flex justify-content-between align-items-start gap-2"><div><div class="fw-bold" style="font-size:.9rem;">' + esc(r.nama) + '</div><div class="text-muted" style="font-size:.74rem;">' + esc(r.kode) + (r.gedung ? ' · ' + esc(r.gedung) : '') + '</div></div>' +
+                        '<span class="badge-status" style="background:' + c[2] + ';color:' + c[3] + ';">' + c[1] + '</span></div>' +
+                        '<div class="mt-2" style="font-size:.76rem;"><i class="bi bi-people me-1"></i>Kapasitas ' + esc(r.kapasitas) + (r.fasilitas ? ' · <i class="bi bi-gear me-1"></i>' + esc(r.fasilitas) : '') + '</div>' +
+                        '<div class="mt-2">' + isi + '</div>' +
+                        '<div class="text-muted mt-2" style="font-size:.7rem;">Hari ini: ' + esc(r.jumlahHariIni) + ' kegiatan, ' + (Math.round(r.menitHariIni / 6) / 10) + ' jam</div></div></div>';
+                }).join('');
+            }).withFailureHandler(function(err) { box.innerHTML = '<div class="col-12 text-center text-danger py-3">' + esc(err.message || err) + '</div>'; }).getPapanRuang();
+        }
+
+        function ruCari() {
+            const p = {
+                tanggal: document.getElementById('rc_tgl').value, mulai: document.getElementById('rc_mulai').value, selesai: document.getElementById('rc_selesai').value,
+                kapasitas: document.getElementById('rc_kap').value, fasilitas: document.getElementById('rc_fas').value.trim()
+            };
+            if (!p.tanggal || !p.mulai || !p.selesai) return Swal.fire('Perhatian', 'Tanggal, jam mulai, dan jam selesai wajib diisi.', 'warning');
+            const box = document.getElementById('ru-cari-hasil');
+            box.innerHTML = '<div class="text-primary"><span class="spinner-border spinner-border-sm me-2"></span>Mencari...</div>';
+            srv.withSuccessHandler(function(res) {
+                if (!res || !res.success) { box.innerHTML = '<div class="text-danger">' + esc((res && res.message) || 'Gagal mencari.') + '</div>'; return; }
+                _ruCariTerakhir = p;
+                let h = '';
+                if (res.luarJam) h += '<div class="alert alert-warning py-2" style="font-size:.8rem;">Waktu yang dicari berada di luar jam/hari operasional (' + esc(res.konfig.buka) + '–' + esc(res.konfig.tutup) + ').</div>';
+                if (!res.tersedia.length) h += '<div class="text-muted mb-2">Tidak ada ruang yang kosong dan sesuai syarat.</div>';
+                else {
+                    h += '<div class="fw-bold mb-2" style="font-size:.82rem;">' + res.tersedia.length + ' ruang tersedia</div><div class="row g-2">';
+                    res.tersedia.forEach(function(r) {
+                        h += '<div class="col-12 col-md-6 col-xl-4"><div class="border rounded p-2 d-flex justify-content-between align-items-center gap-2" style="border-color:#c6f6d5 !important;background:#f0fff4;">' +
+                            '<div><div class="fw-bold" style="font-size:.84rem;">' + esc(r.nama) + '</div><div class="text-muted" style="font-size:.72rem;">Kapasitas ' + esc(r.kapasitas) + (r.fasilitas ? ' · ' + esc(r.fasilitas) : '') + '</div></div>' +
+                            '<button class="btn btn-sm btn-success" onclick="ruPesanDari(' + jsArg(r.kode) + ')" title="Pesan ruang ini untuk waktu yang dicari"><i class="bi bi-bookmark-plus"></i> Pesan</button></div></div>';
+                    });
+                    h += '</div>';
+                }
+                if (res.tidak.length) {
+                    h += '<details class="mt-3"><summary class="text-muted" style="font-size:.78rem;cursor:pointer;">Ruang yang tidak memenuhi syarat (' + res.tidak.length + ')</summary><ul class="mt-2 mb-0" style="font-size:.76rem;">' +
+                        res.tidak.map(function(t) { return '<li><b>' + esc(t.ruang.nama) + '</b> — ' + esc(t.alasan) + '</li>'; }).join('') + '</ul></details>';
+                }
+                box.innerHTML = h;
+            }).withFailureHandler(function(err) { box.innerHTML = '<div class="text-danger">' + esc(err.message || err) + '</div>'; }).cariRuangKosong(p);
+        }
+
+        function ruPesanDari(kode) {
+            const p = _ruCariTerakhir || {};
+            _ruPesanPending = { ruang: kode, tanggal: p.tanggal, mulai: p.mulai, selesai: p.selesai, jumlah: p.kapasitas };
+            bukaMenu('ruang-pesan');
+        }
+
+        // ══════════ JADWAL HARIAN ══════════
+        function initRuangJadwal() {
+            if (!document.getElementById('rj_tgl').value) document.getElementById('rj_tgl').value = ruHariIniStr();
+            ruMuatJadwal();
+        }
+        function ruHariIni() { document.getElementById('rj_tgl').value = ruHariIniStr(); ruMuatJadwal(); }
+        function ruGeserHari(n) {
+            const v = document.getElementById('rj_tgl').value || ruHariIniStr();
+            const p = v.split('-');
+            const d = new Date(+p[0], +p[1] - 1, +p[2] + n);
+            document.getElementById('rj_tgl').value = ruTglStr(d);
+            ruMuatJadwal();
+        }
+
+        function ruMuatJadwal() {
+            const tgl = document.getElementById('rj_tgl').value || ruHariIniStr();
+            const box = document.getElementById('rj-timeline');
+            box.innerHTML = '<div class="text-center text-primary py-4"><span class="spinner-border spinner-border-sm me-2"></span>Memuat jadwal...</div>';
+            document.getElementById('rj-lain').innerHTML = '';
+            srv.withSuccessHandler(function(res) {
+                if (!res || !res.success) { box.innerHTML = '<div class="text-center text-danger py-3">' + esc((res && res.message) || 'Gagal memuat.') + '</div>'; return; }
+                ruGambarJadwal(res);
+            }).withFailureHandler(function(err) { box.innerHTML = '<div class="text-center text-danger py-3">' + esc(err.message || err) + '</div>'; }).getJadwalHarianRuang(tgl);
+        }
+
+        function ruGambarJadwal(res) {
+            const box = document.getElementById('rj-timeline');
+            document.getElementById('rj-info').textContent = ruTglIndo(res.tanggal) + (res.hariAktif ? '' : ' — bukan hari operasional') + ' · jam operasional ' + res.konfig.buka + '–' + res.konfig.tutup;
+            if (!res.ruang.length) { box.innerHTML = '<div class="text-center text-muted py-4">Belum ada ruang aktif.</div>'; return; }
+            _rjEv = res.agenda || [];
+            let rs = res.konfig.bukaM, re = res.konfig.tutupM;
+            _rjEv.forEach(function(e) { const a = ruMenit(e.mulai), b = ruMenit(e.akhir); if (a < rs) rs = a; if (b > re) re = b; });
+            rs = Math.floor(rs / 60) * 60; re = Math.min(1440, Math.ceil(re / 60) * 60);
+            const total = Math.max(60, re - rs), LH = 36, LABEL = 150;
+            const pct = function(m) { return ((m - rs) / total * 100); };
+            let grid = '', head = '';
+            for (let m = rs; m <= re; m += 60) {
+                const left = pct(m);
+                grid += '<div style="position:absolute;top:0;bottom:0;left:' + left + '%;border-left:1px solid #e2e8f0;"></div>';
+                if (m < re) head += '<div style="position:absolute;left:' + left + '%;font-size:.68rem;color:#718096;padding-left:2px;">' + ruP2(m / 60) + ':00</div>';
+            }
+            let shade = '';
+            if (!res.hariAktif) shade = '<div style="position:absolute;top:0;bottom:0;left:0;right:0;background:#edf2f7;opacity:.8;"></div>';
+            else {
+                if (res.konfig.bukaM > rs) shade += '<div style="position:absolute;top:0;bottom:0;left:0;width:' + pct(res.konfig.bukaM) + '%;background:#edf2f7;opacity:.8;"></div>';
+                if (res.konfig.tutupM < re) shade += '<div style="position:absolute;top:0;bottom:0;left:' + pct(res.konfig.tutupM) + '%;right:0;background:#edf2f7;opacity:.8;"></div>';
+            }
+            let h = '<div style="min-width:820px;"><div class="d-flex"><div style="width:' + LABEL + 'px;flex:none;"></div><div style="position:relative;flex:1;height:18px;">' + head + '</div></div>';
+            res.ruang.forEach(function(r) {
+                const evs = [];
+                _rjEv.forEach(function(e, i) { if (e.ruang === r.kode) evs.push({ e: e, i: i, a: ruMenit(e.mulai), b: ruMenit(e.akhir) }); });
+                evs.sort(function(x, y) { return x.a - y.a; });
+                const laneEnd = [];
+                evs.forEach(function(x) {
+                    let l = 0;
+                    while (l < laneEnd.length && laneEnd[l] > x.a) l++;
+                    laneEnd[l] = x.b; x.lane = l;
+                });
+                const lanes = Math.max(1, laneEnd.length);
+                let blok = '';
+                evs.forEach(function(x) {
+                    const w = Math.max(0.8, (x.b - x.a) / total * 100);
+                    blok += '<div onclick="ruDetailJadwal(' + x.i + ')" title="' + esc(x.e.judul + ' (' + x.e.mulai + '-' + x.e.akhir + ')') + '" style="position:absolute;left:' + pct(x.a) + '%;width:' + w + '%;top:' + (x.lane * LH + 2) + 'px;height:' + (LH - 4) + 'px;background:' + ruWarnaEv(x.e) + ';color:#fff;border-radius:5px;padding:2px 5px;font-size:.7rem;line-height:1.15;overflow:hidden;cursor:pointer;white-space:nowrap;text-overflow:ellipsis;box-shadow:0 1px 2px rgba(0,0,0,.2);">' + esc(x.e.mulai) + ' ' + esc(x.e.judul) + '</div>';
+                });
+                h += '<div class="d-flex border-top"><div style="width:' + LABEL + 'px;flex:none;padding:6px 8px 6px 0;"><div class="fw-bold" style="font-size:.78rem;">' + esc(r.nama) + '</div><div class="text-muted" style="font-size:.68rem;">Kap. ' + esc(r.kapasitas) + '</div></div>' +
+                    '<div style="position:relative;flex:1;height:' + (lanes * LH + 4) + 'px;">' + shade + grid + blok + '</div></div>';
+            });
+            h += '</div>';
+            box.innerHTML = h;
+            const lain = res.lain || [];
+            document.getElementById('rj-lain').innerHTML = lain.length ?
+                '<div class="custom-card p-3"><div class="fw-bold mb-2" style="font-size:.82rem;">Rapat pada hari ini di luar ruang terdaftar / online (' + lain.length + ')</div><ul class="mb-0" style="font-size:.78rem;">' +
+                lain.map(function(e) { return '<li>' + esc(e.mulai) + '–' + esc(e.akhir) + ' · <b>' + esc(e.judul) + '</b> <span class="text-muted">(' + esc(e.tipe || '-') + (e.lokasi ? ': ' + esc(e.lokasi) : '') + ')</span></li>'; }).join('') + '</ul></div>' : '';
+        }
+
+        function ruDetailJadwal(i) {
+            const e = _rjEv[i];
+            if (!e) return;
+            ruDetailEvent(e);
+        }
+
+        function ruDetailEvent(e) {
+            Swal.fire({
+                title: esc(e.judul), icon: 'info', confirmButtonText: 'Tutup',
+                html: '<div class="text-start" style="font-size:.85rem;"><div><b>Jenis:</b> ' + (e.sumber === 'pesan' ? 'Pemesanan ruang' : 'Rapat') + ' (' + esc(e.id) + ')</div>' +
+                    '<div><b>Waktu:</b> ' + esc(ruTglIndo(e.tanggal)) + ', ' + esc(e.mulai) + '–' + esc(e.akhir) + '</div>' +
+                    '<div><b>Tempat:</b> ' + esc(e.ruang || e.lokasi || '-') + '</div>' +
+                    '<div><b>' + (e.sumber === 'pesan' ? 'Pemesan' : 'Pengundang') + ':</b> ' + esc(e.oleh || '-') + '</div>' +
+                    (e.jumlah ? '<div><b>Peserta:</b> ' + esc(e.jumlah) + ' orang</div>' : '') + '</div>'
+            });
+        }
+
+        // ══════════ KALENDER ══════════
+        function initRuangKalender() {
+            if (!_rkTahun) { const d = new Date(); _rkTahun = d.getFullYear(); _rkBulan = d.getMonth() + 1; }
+            muatRuangAktif(function(rooms) {
+                const sel = document.getElementById('rk_ruang'), cur = sel.value;
+                sel.innerHTML = '<option value="">Semua ruang</option>' + rooms.map(function(r) { return '<option value="' + esc(r.kode) + '">' + esc(r.nama) + '</option>'; }).join('');
+                sel.value = cur;
+                ruMuatKalender();
+            }, true);
+        }
+        function ruBulanIni() { const d = new Date(); _rkTahun = d.getFullYear(); _rkBulan = d.getMonth() + 1; ruMuatKalender(); }
+        function ruGeserBulan(n) {
+            let b = _rkBulan + n, t = _rkTahun;
+            while (b < 1) { b += 12; t--; }
+            while (b > 12) { b -= 12; t++; }
+            _rkBulan = b; _rkTahun = t;
+            ruMuatKalender();
+        }
+
+        function ruMuatKalender() {
+            if (!_rkTahun) { const d = new Date(); _rkTahun = d.getFullYear(); _rkBulan = d.getMonth() + 1; }
+            document.getElementById('rk-judul').textContent = RU_BULAN[_rkBulan - 1] + ' ' + _rkTahun;
+            const grid = document.getElementById('rk-grid');
+            grid.innerHTML = '<div class="text-center text-primary py-4"><span class="spinner-border spinner-border-sm me-2"></span>Memuat kalender...</div>';
+            const mode = document.getElementById('rk_mode').value, kode = document.getElementById('rk_ruang').value;
+            const t0 = _rkTahun, b0 = _rkBulan;
+            srv.withSuccessHandler(function(res) {
+                if (t0 !== _rkTahun || b0 !== _rkBulan) return;
+                if (!res || !res.success) { grid.innerHTML = '<div class="text-center text-danger py-3">' + esc((res && res.message) || 'Gagal memuat.') + '</div>'; return; }
+                ruGambarKalender(res);
+            }).withFailureHandler(function(err) { grid.innerHTML = '<div class="text-center text-danger py-3">' + esc(err.message || err) + '</div>'; }).getKalenderRuang(_rkTahun, _rkBulan, mode, kode);
+        }
+
+        function ruGambarKalender(res) {
+            _rkEv = {};
+            res.events.forEach(function(e) { (_rkEv[e.tanggal] = _rkEv[e.tanggal] || []).push(e); });
+            const offset = (res.awalMinggu + 6) % 7, hariIni = ruHariIniStr();
+            let h = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;">';
+            ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].forEach(function(n) { h += '<div class="text-center fw-bold text-muted" style="font-size:.74rem;padding:4px 0;">' + n + '</div>'; });
+            for (let i = 0; i < offset; i++) h += '<div style="background:#f7fafc;min-height:96px;border-radius:4px;"></div>';
+            for (let d = 1; d <= res.hariDalamBulan; d++) {
+                const tgl = res.tahun + '-' + ruP2(res.bulan) + '-' + ruP2(d), list = _rkEv[tgl] || [];
+                const isToday = tgl === hariIni;
+                h += '<div onclick="ruDetailHari(' + jsArg(tgl) + ')" style="min-height:96px;border:1px solid ' + (isToday ? '#667eea' : '#e2e8f0') + ';' + (isToday ? 'background:#ebf4ff;' : 'background:#fff;') + 'border-radius:4px;padding:3px;cursor:pointer;overflow:hidden;">' +
+                    '<div style="font-size:.74rem;font-weight:' + (isToday ? '800' : '600') + ';">' + d + '</div>';
+                list.slice(0, 3).forEach(function(e) {
+                    h += '<div style="background:' + ruWarnaEv(e) + ';color:#fff;border-radius:3px;padding:0 4px;margin-top:2px;font-size:.64rem;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(e.mulai) + ' ' + esc(e.judul) + '</div>';
+                });
+                if (list.length > 3) h += '<div class="text-muted" style="font-size:.64rem;margin-top:2px;">+' + (list.length - 3) + ' lagi</div>';
+                h += '</div>';
+            }
+            h += '</div>';
+            document.getElementById('rk-grid').innerHTML = h;
+            window._rkNamaRuang = res.namaRuang || {};
+        }
+
+        function ruDetailHari(tgl) {
+            const list = _rkEv[tgl] || [];
+            const nama = window._rkNamaRuang || {};
+            let h;
+            if (!list.length) h = '<div class="text-muted">Tidak ada kegiatan.</div>';
+            else h = '<div class="text-start" style="font-size:.82rem;">' + list.map(function(e) {
+                const tempat = e.ruang ? (nama[e.ruang] || e.ruang) : (e.lokasi || e.tipe || '-');
+                return '<div class="mb-2 ps-2" style="border-left:4px solid ' + ruWarnaEv(e) + ';"><div><b>' + esc(e.mulai) + '–' + esc(e.akhir) + '</b> · ' + esc(e.judul) + '</div>' +
+                    '<div class="text-muted" style="font-size:.74rem;">' + esc(tempat) + ' · ' + (e.sumber === 'pesan' ? 'Pemesanan' : 'Rapat') + (e.oleh ? ' · ' + esc(e.oleh) : '') + '</div></div>';
+            }).join('') + '</div>';
+            Swal.fire({ title: esc(ruTglIndo(tgl)), html: h, confirmButtonText: 'Tutup' });
+        }
+
+        // ══════════ INTEGRASI FORM RAPAT (pilih ruang terdaftar) ══════════
+        function ruFormInit() {
+            muatRuangAktif(function(rooms) {
+                const sel = document.getElementById('ruang_pilih');
+                if (!sel) return;
+                if (!rooms.length) { sel.style.display = 'none'; return; }
+                const cur = sel.value;
+                sel.innerHTML = '<option value="">— Pilih ruang terdaftar (opsional) —</option>' +
+                    rooms.map(function(r) { return '<option value="' + esc(r.kode) + '">' + esc(r.nama) + ' (kap. ' + esc(r.kapasitas) + ')</option>'; }).join('') +
+                    '<option value="__lain__">Lainnya / link (ketik sendiri)</option>';
+                sel.value = cur;
+                sel.style.display = '';
+                if (!_ruFormSiap) {
+                    _ruFormSiap = true;
+                    const t = document.getElementById('tipe');
+                    if (t) t.addEventListener('change', ruFormTipe);
+                }
+                ruFormTipe();
+            });
+        }
+
+        function ruFormTipe() {
+            const sel = document.getElementById('ruang_pilih'), tipe = document.getElementById('tipe'), lok = document.getElementById('lokasi');
+            if (!sel || !tipe || sel.style.display === 'none') return;
+            const online = tipe.value === 'Online';
+            if (online && sel.value && sel.value !== '__lain__') { sel.value = ''; lok.value = ''; lok.readOnly = false; }
+            sel.disabled = online;
+            ruFormHint();
+        }
+
+        function ruFormGanti() {
+            const sel = document.getElementById('ruang_pilih'), lok = document.getElementById('lokasi');
+            const v = sel.value, rooms = _ruangAktif || [];
+            const r = rooms.filter(function(x) { return x.kode === v; })[0];
+            if (r) { lok.value = r.nama; lok.readOnly = true; }
+            else {
+                if (lok.readOnly) lok.value = '';
+                lok.readOnly = false;
+                if (v === '__lain__') lok.focus();
+            }
+            ruFormHint();
+        }
+
+        function ruFormHint() {
+            const sel = document.getElementById('ruang_pilih'), box = document.getElementById('ruang_hint');
+            if (!sel || !box) return;
+            const r = (_ruangAktif || []).filter(function(x) { return x.kode === sel.value; })[0];
+            if (!r) { box.innerHTML = ''; return; }
+            const ps = document.getElementById('selectPeserta'), n = ps ? ps.selectedOptions.length : 0;
+            let h = '<span class="text-muted">Kapasitas ' + esc(r.kapasitas) + (r.fasilitas ? ' · ' + esc(r.fasilitas) : '') + '</span>';
+            if (r.kapasitas && n > r.kapasitas) h += ' <span class="text-danger fw-bold"><i class="bi bi-exclamation-triangle"></i> Peserta (' + n + ') melebihi kapasitas.</span>';
+            box.innerHTML = h;
+        }
+
+        function ruFormDariLokasi(lokasi) {
+            muatRuangAktif(function(rooms) {
+                const sel = document.getElementById('ruang_pilih'), lok = document.getElementById('lokasi');
+                if (!sel || sel.style.display === 'none') return;
+                const k = String(lokasi || '').trim().toLowerCase().split(/\s+/).join(' ');
+                let ketemu = null;
+                if (k) rooms.forEach(function(r) {
+                    if (ketemu) return;
+                    [r.kode, r.nama].concat(r.alias || []).forEach(function(x) {
+                        if (!ketemu && String(x || '').trim().toLowerCase().split(/\s+/).join(' ') === k) ketemu = r;
+                    });
+                });
+                if (ketemu) { sel.value = ketemu.kode; lok.value = ketemu.nama; lok.readOnly = true; }
+                else { sel.value = k ? '__lain__' : ''; lok.readOnly = false; }
+                ruFormTipe();
+            });
+        }
+
+        function ruFormReset() {
+            const sel = document.getElementById('ruang_pilih'), lok = document.getElementById('lokasi');
+            if (lok) lok.readOnly = false;
+            if (sel) { sel.value = ''; sel.disabled = false; }
+            const box = document.getElementById('ruang_hint');
+            if (box) box.innerHTML = '';
+        }
+</script>

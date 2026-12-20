@@ -1,0 +1,278 @@
+                <div id="menu-settings" class="app-section">
+                    <div class="page-title mb-1"><i class="bi bi-gear text-secondary me-2"></i>Pengaturan Sistem</div>
+                    <div class="page-sub mb-3">Konfigurasi ID Google Drive dan template dokumen.</div>
+                    <div class="st-wrap"><div class="st-main">
+                    <div class="custom-card p-4" style="max-width:720px;">
+                        <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-folder-check text-primary me-1"></i>Konfigurasi ID Google Drive</h6>
+                        <form id="formSettings" onsubmit="handleSaveSettings(event)">
+                            <div class="mb-3"><label class="form-label">ID Folder Penyimpanan Berkas</label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-folder2-open"></i></span><input type="text" class="form-control" id="cfg_folder" placeholder="ID Folder Drive..." required></div>
+                            </div>
+                            <div class="mb-3"><label class="form-label">ID Template Daftar Hadir (Google Docs)</label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span><input type="text" class="form-control" id="cfg_tmpl_hadir" placeholder="ID File Template Hadir..." required></div>
+                            </div>
+                            <div class="mb-4"><label class="form-label">ID Template Berkas Lengkap (Google Docs)</label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-file-earmark-richtext"></i></span><input type="text" class="form-control" id="cfg_tmpl_lengkap" placeholder="ID File Template Lengkap..." required></div>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label">Template Berkas Tambahan <small class="text-muted fw-normal">(muncul di pilihan Generate Berkas, mis. ICMB)</small></label>
+                                <div id="cfg_tmplx_list"></div>
+                                <button type="button" class="btn btn-sm btn-outline-primary mt-1" onclick="tambahTemplateKustom()"><i class="bi bi-plus-lg me-1"></i>Tambah Template</button>
+                                <div class="text-muted mt-2" style="font-size:.72rem;">Placeholder umum (<code>{{JUDUL_RAPAT}}</code>, <code>{{TANGGAL_RAPAT}}</code>, <code>{{JAM_RAPAT}}</code>, <code>{{TEMPAT_RAPAT}}</code>, <code>{{NOMOR_SURAT}}</code>, dst.) otomatis terisi. Daftar peserta: baris tabel berisi <code>{{NO}}</code> / <code>{{NAMA_PESERTA}}</code> diperbanyak per peserta; atau pakai <code>{{DAFTAR_PESERTA}}</code> (dipisah koma), <code>{{DAFTAR_PESERTA_BARIS}}</code> (bernomor), <code>{{JUMLAH_PESERTA}}</code>.</div>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label">Kode Nomor Surat ICMB <small class="text-muted fw-normal">(bagian tengah nomor, ubah saat ICMB berganti edisi)</small></label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-hash"></i></span><input type="text" class="form-control" id="cfg_nomor_icmb" maxlength="60" placeholder="2ndICMB/FMUMS"></div>
+                                <div class="text-muted mt-1" style="font-size:.72rem;">Hasil: <code>01/[kode]/X/2026</code>. Kosong = bawaan <code>2ndICMB/FMUMS</code>. Urutan nomor ICMB reset tiap tahun.</div>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label">ID Template Notulen Rapat (Google Docs)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-journal-check"></i></span>
+                                    <input type="text" class="form-control" id="cfg_tmpl_notulen" placeholder="ID File Template Notulen..." required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">ID Folder Penyimpanan Hasil Generate Notulen</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-folder-symlink"></i></span>
+                                    <input type="text" class="form-control" id="cfg_folder_notulen" placeholder="ID Folder Drive khusus Notulen..." required>
+                                </div>
+                            </div>
+                            <hr class="my-3">
+                            <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-file-earmark-person text-warning me-1"></i>Konfigurasi Surat Tugas</h6>
+                            <div class="mb-3"><label class="form-label">ID Template Surat Tugas (1 Orang)</label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span><input type="text" class="form-control" id="cfg_st_tmpl1" placeholder="ID Template 1 Orang..."></div>
+                            </div>
+                            <div class="mb-3"><label class="form-label">ID Template Surat Tugas (2-5 Orang)</label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span><input type="text" class="form-control" id="cfg_st_tmpl5" placeholder="ID Template 2-5 Orang..."></div>
+                            </div>
+                            <div class="mb-3"><label class="form-label">ID Template Surat Tugas (Massal)</label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span><input type="text" class="form-control" id="cfg_st_tmpl_massal" placeholder="ID Template Massal..."></div>
+                            </div>
+
+                            <div class="mb-3"><label class="form-label">ID Folder Flyer Surat Tugas</label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-folder2-open"></i></span><input type="text" class="form-control" id="cfg_st_folder_flyer" placeholder="ID Folder Drive Flyer..."></div>
+                            </div>
+                            <div class="mb-3"><label class="form-label">ID Folder Hasil Generate Surat Tugas</label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-folder-symlink"></i></span><input type="text" class="form-control" id="cfg_st_folder_gen" placeholder="ID Folder Drive Generate..."></div>
+                            </div>
+                            <div class="mb-4"><label class="form-label">ID Folder Bukti Laporan Surat Tugas</label>
+                                <div class="input-group"><span class="input-group-text"><i class="bi bi-folder-check"></i></span><input type="text" class="form-control" id="cfg_st_folder_bukti" placeholder="ID Folder Drive Bukti..."></div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">ID Template Surat Tugas 1 Orang (English)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span>
+                                    <input type="text" class="form-control" id="cfg_st_tmpl1_en" placeholder="ID Template 1 Orang EN...">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">ID Template Surat Tugas 2-5 Orang (English)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span>
+                                    <input type="text" class="form-control" id="cfg_st_tmpl5_en" placeholder="ID Template 2-5 Orang EN...">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">ID Template Surat Tugas Massal (English)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span>
+                                    <input type="text" class="form-control" id="cfg_st_tmpl_massal_en" placeholder="ID Template Massal EN...">
+                                </div>
+                            </div>
+                            <hr class="my-3">
+                            <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-file-earmark-person text-info me-1"></i>Konfigurasi Surat Tugas Panitia</h6>
+                            <div class="mb-3">
+                                <label class="form-label">ID Template Surat Tugas Panitia (Bahasa Indonesia)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span>
+                                    <input type="text" class="form-control" id="cfg_stp_tmpl_id" placeholder="ID Template Panitia ID...">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">ID Template Surat Tugas Panitia (English)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-file-earmark-text"></i></span>
+                                    <input type="text" class="form-control" id="cfg_stp_tmpl_en" placeholder="ID Template Panitia EN...">
+                                </div>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label">ID Folder Hasil Generate Surat Tugas Panitia</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-folder-symlink"></i></span>
+                                    <input type="text" class="form-control" id="cfg_stp_folder_gen" placeholder="ID Folder Drive Generate Panitia...">
+                                </div>
+                            </div>
+                            <hr class="my-3">
+                            <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-envelope-paper text-primary me-1"></i>Identitas &amp; Kontak Email</h6>
+                            <div class="mb-3"><label class="form-label">Nama Pengirim Email</label>
+                                <input type="text" class="form-control" id="cfg_nama_pengirim" placeholder="layanan-fkums"><div class="form-text">Nama yang tampil sebagai pengirim email. Alamat pengirim tetap akun Google pemilik skrip. Kosong = <code>layanan-fkums</code>.</div></div>
+                            <div class="mb-3"><label class="form-label">Nomor WhatsApp Admin (format 62xxxxxxxxxx)</label>
+                                <input type="text" class="form-control" id="cfg_kontak_wa" placeholder="62895620129101"></div>
+                            <div class="mb-3"><label class="form-label">Email Admin</label>
+                                <input type="email" class="form-control" id="cfg_kontak_email" placeholder="si572@ums.ac.id"></div>
+                            <div class="mb-3"><label class="form-label">URL Logo pada Email</label>
+                                <input type="url" class="form-control" id="cfg_logo_url" placeholder="https://..."><div class="form-text">Kosongkan untuk memakai nilai bawaan.</div></div>
+                            <hr class="my-3">
+                            <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-palette text-primary me-1"></i>Tampilan Email Balasan</h6>
+                            <p class="small text-muted">Semua email (kode verifikasi, status tiket, surat terbit, rapat, surat tugas, laporan, ringkasan) memakai satu tema. Judul aplikasi dan logo email mengikuti isian di bawah dan di bagian Halaman Login.</p>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6"><label class="form-label">Teks di Header Email <small class="text-muted fw-normal">(di bawah nama aplikasi)</small></label>
+                                    <input type="text" class="form-control" id="cfg_email_header" maxlength="120" placeholder="Kosong = sub judul aplikasi"></div>
+                                <div class="col-md-6"><label class="form-label">Teks Footer Email</label>
+                                    <input type="text" class="form-control" id="cfg_email_footer" maxlength="200" placeholder="&copy; {tahun} Fakultas ...">
+                                    <div class="form-text"><code>{tahun}</code> diganti tahun berjalan. Kosong = &copy; tahun + nama aplikasi.</div></div>
+                                <div class="col-md-4"><label class="form-label">Warna Utama Email</label>
+                                    <div class="input-group"><input type="color" class="form-control form-control-color" id="cfg_email_warna_pick" value="#3b3f9a" title="Pilih warna"><input type="text" class="form-control" id="cfg_email_warna" maxlength="7" placeholder="#3b3f9a"></div>
+                                    <div class="form-text">Untuk header, tombol, dan aksen. Kosong = bawaan.</div></div>
+                                <div class="col-md-4"><label class="form-label">Logo di Header Email</label>
+                                    <select class="form-select" id="cfg_email_logo"><option value="YA">Tampilkan logo</option><option value="TIDAK">Pakai inisial nama aplikasi</option></select></div>
+                                <div class="col-md-4 d-flex align-items-end gap-2">
+                                    <button type="button" class="btn btn-outline-primary" onclick="emailPratinjauUI()"><i class="bi bi-eye"></i> Pratinjau</button>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="emailContohUI()"><i class="bi bi-envelope-arrow-up"></i> Kirim contoh</button></div>
+                            </div>
+                            <hr class="my-3">
+                            <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-door-open text-primary me-1"></i>Tampilan Aplikasi: Login, Header &amp; Footer</h6>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-6"><label class="form-label">Nama Aplikasi <small class="text-muted fw-normal">(judul di sidebar &amp; tab browser)</small></label>
+                                    <input type="text" class="form-control" id="cfg_login_judul" maxlength="40" placeholder="SIMRAPAT"></div>
+                                <div class="col-md-6"><label class="form-label">Sub Judul / Tagline <small class="text-muted fw-normal">(di bawah nama di sidebar)</small></label>
+                                    <input type="text" class="form-control" id="cfg_login_tagline" maxlength="80" placeholder="Sistem Manajemen Rapat Terpadu"></div>
+                                <div class="col-12"><label class="form-label">Teks Sambutan (panel kiri)</label>
+                                    <textarea class="form-control" id="cfg_login_sambutan" rows="2" maxlength="300" placeholder="Kosongkan untuk teks bawaan"></textarea></div>
+                                <div class="col-12"><label class="form-label">Keterangan di Form Login</label>
+                                    <textarea class="form-control" id="cfg_login_keterangan" rows="2" maxlength="300" placeholder="mis. Mahasiswa/alumni masuk dengan NIM sebagai ID Login. Lupa password? Hubungi admin."></textarea>
+                                    <div class="form-text">Tampil di bawah tombol Masuk. Baris baru dipertahankan.</div></div>
+                                <div class="col-md-6"><label class="form-label">Teks Header Aplikasi</label>
+                                    <input type="text" class="form-control" id="cfg_header_teks" maxlength="200" placeholder="mis. Fakultas Kedokteran — Universitas ...">
+                                    <div class="form-text">Strip tipis di atas halaman setelah login. Kosong = tidak ditampilkan.</div></div>
+                                <div class="col-md-6"><label class="form-label">Teks Footer</label>
+                                    <input type="text" class="form-control" id="cfg_footer_teks" maxlength="200" placeholder="&copy; {tahun} Fakultas ...">
+                                    <div class="form-text"><code>{tahun}</code> diganti tahun berjalan. Kosong = teks bawaan.</div></div>
+                                <div class="col-md-8"><label class="form-label">URL Logo Halaman Login</label>
+                                    <input type="url" class="form-control" id="cfg_login_logo" placeholder="https://... (atau tautan berkas Google Drive)">
+                                    <div class="form-text">Kosongkan untuk logo bawaan. Gambar persegi/transparan (PNG) paling pas. Berkas Drive harus dibagikan "siapa saja dengan tautan".</div></div>
+                                <div class="col-md-4"><label class="form-label">Pendaftaran Akun Mandiri</label>
+                                    <select class="form-select" id="cfg_daftar_aktif"><option value="YA">Dibuka</option><option value="TIDAK">Ditutup</option></select>
+                                    <div class="form-text">Akun baru tetap perlu verifikasi email dan persetujuan admin.</div></div>
+                            </div>
+                            <hr class="my-3">
+                            <h6 class="fw-bold mb-1" style="font-size:.88rem;"><i class="bi bi-window-stack text-primary me-1"></i>Halaman Depan (Landing Page)</h6>
+                            <div class="form-text mb-3">Halaman perkenalan yang tampil sebelum login (di alamat utama situs). Kolom kosong memakai teks bawaan. Nama aplikasi, tagline, logo, dan status pendaftaran mengikuti pengaturan Login di atas. Pratinjau tersedia setelah aplikasi dihosting di GitHub Pages.</div>
+                            <div class="row g-3 mb-2">
+                                <div class="col-md-3"><label class="form-label">Halaman Depan</label><select class="form-select" id="ln_aktif"><option value="YA">Aktif</option><option value="TIDAK">Nonaktif (langsung ke login)</option></select></div>
+                                <div class="col-md-3"><label class="form-label">Tema Awal</label><select class="form-select" id="ln_tema"><option value="auto">Ikuti perangkat</option><option value="terang">Terang</option><option value="gelap">Gelap</option></select></div>
+                                <div class="col-md-6"><label class="form-label">Nama Instansi <small class="text-muted fw-normal">(footer)</small></label><input type="text" class="form-control ln-in" id="ln_instansi" maxlength="90"></div>
+                                <div class="col-md-4"><label class="form-label">Lencana Hero</label><input type="text" class="form-control ln-in" id="ln_heroBadge" maxlength="60"></div>
+                                <div class="col-md-8"><label class="form-label">Judul Hero <small class="text-muted fw-normal">(bagian setelah koma terakhir diberi warna)</small></label><input type="text" class="form-control ln-in" id="ln_heroJudul" maxlength="120"></div>
+                                <div class="col-12"><label class="form-label">Kalimat Pengantar Hero</label><textarea class="form-control ln-in" id="ln_heroSub" rows="2" maxlength="260"></textarea></div>
+                                <div class="col-md-3"><label class="form-label">Tombol Masuk</label><input type="text" class="form-control ln-in" id="ln_ctaMasuk" maxlength="20"></div>
+                                <div class="col-md-3"><label class="form-label">Tombol Daftar</label><input type="text" class="form-control ln-in" id="ln_ctaDaftar" maxlength="20"></div>
+                                <div class="col-md-6"><label class="form-label">Teks Footer</label><input type="text" class="form-control ln-in" id="ln_footer" maxlength="200"><div class="form-text"><code>{tahun}</code> diganti tahun berjalan.</div></div>
+                            </div>
+                            <div class="border rounded p-3 mb-2"><div class="fw-semibold mb-2" style="font-size:.84rem;">Fitur (maks. 8)</div>
+                                <div class="row g-2 mb-2"><div class="col-md-5"><input type="text" class="form-control form-control-sm ln-in" id="ln_fiturJudul" maxlength="90" placeholder="Judul bagian"></div><div class="col-md-7"><input type="text" class="form-control form-control-sm ln-in" id="ln_fiturSub" maxlength="220" placeholder="Sub judul bagian"></div></div>
+                                <div id="ln_fitur"></div><button type="button" class="btn btn-sm btn-outline-primary mt-1" onclick="lnTambah('fitur')"><i class="bi bi-plus-lg"></i> Tambah fitur</button></div>
+                            <div class="border rounded p-3 mb-2"><div class="fw-semibold mb-2" style="font-size:.84rem;">Cara Kerja (maks. 5 langkah)</div>
+                                <input type="text" class="form-control form-control-sm ln-in mb-2" id="ln_langkahJudul" maxlength="90" placeholder="Judul bagian">
+                                <div id="ln_langkah"></div><button type="button" class="btn btn-sm btn-outline-primary mt-1" onclick="lnTambah('langkah')"><i class="bi bi-plus-lg"></i> Tambah langkah</button></div>
+                            <div class="border rounded p-3 mb-2"><div class="fw-semibold mb-2" style="font-size:.84rem;">FAQ (maks. 12)</div>
+                                <input type="text" class="form-control form-control-sm ln-in mb-2" id="ln_faqJudul" maxlength="90" placeholder="Judul bagian">
+                                <div id="ln_faq"></div><button type="button" class="btn btn-sm btn-outline-primary mt-1" onclick="lnTambah('faq')"><i class="bi bi-plus-lg"></i> Tambah pertanyaan</button></div>
+                            <div class="border rounded p-3 mb-2"><div class="fw-semibold mb-2" style="font-size:.84rem;">Kontak &amp; Bantuan</div>
+                                <div class="row g-2">
+                                    <div class="col-md-4"><input type="text" class="form-control form-control-sm ln-in" id="ln_kontakJudul" maxlength="70" placeholder="Judul bagian"></div>
+                                    <div class="col-md-8"><input type="text" class="form-control form-control-sm ln-in" id="ln_kontakSub" maxlength="160" placeholder="Kalimat pengantar"></div>
+                                    <div class="col-md-6"><label class="form-label small mb-0">Email</label><input type="text" class="form-control form-control-sm ln-in" id="ln_k_email" maxlength="120"><div class="form-text">Kosong = Email Kontak di pengaturan di atas.</div></div>
+                                    <div class="col-md-6"><label class="form-label small mb-0">Telepon / WhatsApp</label><input type="text" class="form-control form-control-sm ln-in" id="ln_k_telp" maxlength="40"></div>
+                                    <div class="col-md-8"><label class="form-label small mb-0">Alamat</label><input type="text" class="form-control form-control-sm ln-in" id="ln_k_alamat" maxlength="200"></div>
+                                    <div class="col-md-4"><label class="form-label small mb-0">Jam layanan</label><input type="text" class="form-control form-control-sm ln-in" id="ln_k_jam" maxlength="80"></div>
+                                </div></div>
+                            <div class="d-flex flex-wrap gap-2 mb-1">
+                                <button type="button" class="btn btn-outline-primary" onclick="lnPratinjau()"><i class="bi bi-eye"></i> Pratinjau Halaman Depan</button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="lnBawaan()"><i class="bi bi-arrow-counterclockwise"></i> Kembalikan ke bawaan</button>
+                            </div>
+                            <hr class="my-3">
+                            <h6 class="fw-bold mb-1" style="font-size:.88rem;"><i class="bi bi-stars text-success me-1"></i>Label Menu &amp; Sub Menu (Fitur Baru)</h6>
+                            <div class="form-text mb-3">Beri label <b>BARU</b>, <b>UPDATE</b>, atau <b>BETA</b> pada menu/sub menu agar pengguna menyadari ada fitur baru. Label pada sub menu otomatis memunculkan penanda pada bagian induknya. Tanggal bersifat opsional: label hilang otomatis setelah tanggal tersebut.</div>
+                            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                                <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="cfg_label_sembunyi" checked><label class="form-check-label" for="cfg_label_sembunyi">Sembunyikan label bagi pengguna setelah menu dibuka</label></div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" onclick="lmKosongkan()"><i class="bi bi-eraser"></i> Hapus semua label</button>
+                            </div>
+                            <div id="lm_daftar"></div>
+                            <hr class="my-3">
+                            <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-file-earmark-text text-primary me-1"></i>Pembuatan Dokumen &amp; Notulen</h6>
+                            <div class="mb-3"><label class="form-label">Jeda sesudah menyimpan dokumen (milidetik)</label>
+                                <input type="number" class="form-control" id="cfg_jeda_dokumen" min="0" max="15000" step="100" placeholder="kosong = bawaan (3000-5000)">
+                                <div class="form-text">Waktu tunggu agar Docs selesai tersimpan sebelum diekspor ke PDF. Turunkan bertahap bila hasil tetap benar (generate lebih cepat); naikkan bila PDF kosong atau tidak lengkap.</div></div>
+                            <div class="mb-3"><label class="form-label">Ukuran maksimum gambar tanda tangan pada Surat Tugas (cm)</label>
+                                <div class="d-flex gap-2"><input type="number" class="form-control" id="cfg_ttd_lebar" min="1" max="15" step="0.5" placeholder="Lebar (bawaan 6)"><input type="number" class="form-control" id="cfg_ttd_tinggi" min="1" max="8" step="0.5" placeholder="Tinggi (bawaan 3)"></div>
+                                <div class="form-text">Gambar diskalakan agar muat di kotak ini tanpa mengubah proporsi; bila placeholder berada di dalam sel tabel, lebar juga dibatasi lebar sel. Ruang kosong pada surat polos memakai ukuran yang sama. Perbesar bertahap bila tanda tangan terlihat kecil.</div></div>
+                            <div class="mb-3"><label class="form-label">Format isi notulen pada dokumen</label>
+                                <select class="form-select" id="cfg_notulen_format">
+                                    <option value="POLOS">Teks polos (bawaan, paling aman)</option>
+                                    <option value="BERFORMAT">Berformat (percobaan): tebal/miring, daftar, tabel, warna, tautan</option>
+                                </select>
+                                <div class="form-text">Mode berformat sebaiknya dicoba lebih dulu pada salinan template. Jika terjadi kegagalan, sistem otomatis kembali memakai teks polos dan mencatatnya di Log Sistem.</div></div>
+                            <hr class="my-3">
+                            <h6 class="fw-bold mb-3" style="font-size:.88rem;"><i class="bi bi-shield-lock text-danger me-1"></i>Keamanan Dokumen</h6>
+                            <div class="mb-4">
+                                <label class="form-label">Berbagi Dokumen Hasil Generate</label>
+                                <select class="form-select" id="cfg_berbagi">
+                                    <option value="LINK">Siapa pun yang memiliki tautan dapat melihat (bawaan)</option>
+                                    <option value="TERBATAS">Terbatas &mdash; hanya pengguna / penerima yang diberi akses Drive</option>
+                                </select>
+                                <div class="form-text">Mode &quot;Terbatas&quot; mengharuskan email pengguna dan penerima berupa akun Google. Berkas berisi NIK/NIP sebaiknya memakai mode ini.</div>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label">Email Tambahan yang Selalu Diberi Akses (mode Terbatas)</label>
+                                <input type="text" class="form-control" id="cfg_berbagi_tambahan" placeholder="admin-sppd@grup.com, kepala@kampus.ac.id">
+                                <div class="form-text">Pisahkan dengan koma. Disarankan satu Google Group berisi seluruh admin/staf agar semua bisa membuka berkas.</div>
+                            </div>
+                            <div class="mb-4">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="bersihkanCache()"><i class="bi bi-eraser me-1"></i>Bersihkan Cache Data</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="isiHijriyahLama()"><i class="bi bi-moon-stars me-1"></i>Isi Hijriyah Data Lama</button>
+                                <span class="text-muted ms-2" style="font-size:.78rem;">Gunakan setelah mengedit Spreadsheet secara manual.</span>
+                            </div>
+                            <button type="submit" class="btn btn-gradient px-4"><i class="bi bi-save me-2"></i>Simpan Pengaturan</button>
+                        </form>
+                    </div>
+
+                    <div class="custom-card p-4 mt-3" style="max-width:720px;" id="prodi_card">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                            <h6 class="fw-bold m-0" style="font-size:.88rem;"><i class="bi bi-diagram-3 text-primary me-1"></i>Master Program Studi</h6>
+                            <div class="d-flex flex-wrap gap-1" id="prodi_aksi">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="prodiImpor()" title="Ambil nama prodi dari sumber data yang sudah ada"><i class="bi bi-box-arrow-in-down me-1"></i>Impor dari sumber</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="prodiPetakan()" title="Isi prodi akun dari profil atau sumber data"><i class="bi bi-people me-1"></i>Petakan akun</button>
+                                <button type="button" class="btn btn-sm btn-gradient" onclick="prodiForm('')"><i class="bi bi-plus-lg me-1"></i>Tambah prodi</button>
+                            </div>
+                        </div>
+                        <div class="text-muted mb-3" style="font-size:.78rem;">Dipakai untuk membatasi layanan surat ke prodi tertentu dan untuk data prodi pada akun. Prodi yang dinonaktifkan tidak muncul di pilihan baru, tetapi data lama tetap utuh.</div>
+                        <div class="table-responsive"><table class="table table-sm align-middle mb-0" style="font-size:.82rem;"><thead><tr><th style="width:90px;">Kode</th><th>Nama</th><th style="width:90px;" class="text-center">Status</th><th style="width:60px;"></th></tr></thead><tbody id="prodi_tbody"><tr><td colspan="4" class="text-center text-muted py-3">Memuat...</td></tr></tbody></table></div>
+                    </div>
+
+                    <div class="custom-card p-4 mt-3" style="max-width:720px;" id="aspj_card">
+                        <h6 class="fw-bold mb-1" style="font-size:.88rem;"><i class="bi bi-box-seam text-primary me-1"></i>Peminjaman Aset: Siapa yang Boleh Meminjam</h6>
+                        <div class="text-muted mb-3" style="font-size:.78rem;">Menu Peminjaman Aset hanya tampil dan bisa dipakai oleh kelompok yang dicentang. Admin dan Superadmin dihitung sebagai satu kelompok. Tiket yang sudah diajukan tetap berjalan.</div>
+                        <div class="d-flex flex-wrap gap-3 mb-3" id="aspj_opsi"><span class="text-muted small">Memuat...</span></div>
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <button type="button" class="btn btn-sm btn-gradient" onclick="asetPeminjamSimpan()"><i class="bi bi-check2-circle me-1"></i>Simpan</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="asetPeminjamSemua()">Buka untuk semua</button>
+                            <span class="text-muted small" id="aspj_ket"></span>
+                        </div>
+                    </div>
+                    </div>
+                    <aside class="st-side" aria-label="Navigasi halaman">
+                        <div class="st-box">
+                            <div class="st-judul">Di halaman ini</div>
+                            <nav id="st_toc"></nav>
+                        </div>
+                        <div class="st-box mt-3" id="st_cek">
+                            <div class="st-judul">Cek konfigurasi</div>
+                            <div class="text-muted" style="font-size:.74rem;" id="st_cek_info">Memeriksa folder, template, alamat aplikasi, dan email. Berjalan hanya saat tombol ditekan.</div>
+                            <div id="st_cek_hasil" class="mt-2"></div>
+                            <button type="button" class="btn btn-sm btn-outline-primary mt-2 w-100" id="st_cek_btn" onclick="cekKonfigurasi()"><i class="bi bi-activity me-1"></i>Jalankan pengecekan</button>
+                        </div>
+                    </aside></div>
+                </div>
