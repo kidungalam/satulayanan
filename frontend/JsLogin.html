@@ -214,4 +214,7 @@
 
     // tautan dari halaman depan: app/#daftar langsung membuka formulir Buat Akun
     (function () { try { if (location.hash === '#daftar') setTimeout(function () { if (typeof lgTampil === 'function') lgTampil('daftar'); }, 0); } catch (e) {} })();
+
+    // tautan "Beranda" hanya muncul bila aplikasi dihosting bersama halaman depan (GitHub Pages)
+    (function () { try { var a = document.getElementById('lg_home'); if (a && window.SIMRAPAT_API_URL) a.hidden = false; } catch (e) {} })();
 </script>

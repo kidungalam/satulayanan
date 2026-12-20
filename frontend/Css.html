@@ -1695,4 +1695,11 @@
         @media (prefers-reduced-motion: reduce) {
             .skel { animation:none; } .app-section.active { animation:none; } .btn:active:not(:disabled) { transform:none; }
         }
+
+        /* tautan kembali ke halaman depan (hanya saat dihosting bersama landing) */
+        .lg-right { position: relative; }
+        .lg-home { position: absolute; top: 18px; left: 40px; display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 600; color: #5a6b88; text-decoration: none; padding: 6px 12px 6px 9px; border-radius: 999px; transition: color .2s, background .2s, transform .2s; }
+        .lg-home:hover { color: #0a56c4; background: #eaf1ff; transform: translateX(-2px); }
+        .lg-home[hidden] { display: none; }
+        @media (max-width: 760px) { .lg-home { top: 8px; left: 14px; } }
 </style>
