@@ -24,11 +24,14 @@ let html = rakit(baca('Index'), ['Index']);
 if (/<\?/.test(html)) gagal('Masih ada scriptlet <? ... ?> yang tidak dikenal di hasil rakitan (cari "<?" di frontend/).');
 
 // --- pisahkan <style> dan <script> inline ---
-const css = [], js = [];
+// PENTING: <script> diamankan lebih dulu (diganti penanda). Beberapa skrip berisi teks "<style>...</style>" di dalam string JavaScript
+// (jendela cetak/pratinjau); itu BUKAN gaya halaman dan tidak boleh ikut terambil sebagai CSS aplikasi.
+const css = [], js = [], skrip = [];
+html = html.replace(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi, (m) => { skrip.push(m); return '@@SKRIP' + (skrip.length - 1) + '@@'; });
 html = html.replace(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/gi, (_, c) => { css.push(c); return css.length === 1 ? '@@CSS@@' : ''; });
 let nomor = 0;
-html = html.replace(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi, (m, attr, isi) => {
-  attr = attr || '';
+html = html.replace(/@@SKRIP(\d+)@@/g, (_, n) => {
+  const m = skrip[+n], mm = m.match(/^<script(\s[^>]*)?>([\s\S]*)<\/script>$/i), attr = mm[1] || '', isi = mm[2];
   if (/\ssrc\s*=/.test(' ' + attr)) return m;                              // skrip CDN: dibiarkan (diberi defer di bawah)
   if (/type\s*=\s*["'](?!text\/javascript|module)/i.test(attr)) return m;   // mis. application/json
   nomor++;
@@ -36,12 +39,18 @@ html = html.replace(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi, (m, attr, isi) =
   js.push('/* ---- skrip ' + nomor + ' ---- */\n' + isi);
   return '';
 });
+// pemeriksaan: setiap "<style" yang ada di dalam skrip harus tetap berada di dalam JS (bukan terambil sebagai CSS)
+{
+  const dlmSkrip = skrip.reduce((t, x) => t + (x.match(/<style/gi) || []).length, 0), dlmJs = (js.join('').match(/<style/gi) || []).length;
+  const luar = skrip.filter(x => !/^<script(\s[^>]*)?\ssrc=/i.test(x)).reduce((t, x) => t + (x.match(/<style/gi) || []).length, 0);
+  if (dlmJs !== luar) gagal('Teks "<style" di dalam skrip hilang/berubah saat build (' + dlmJs + ' vs ' + luar + ').');
+}
 if (!js.length) gagal('Tidak ada skrip aplikasi yang ditemukan.');
 
 // --- perkecil ---
 const jsGabung = js.join('\n;\n');
 const jsMin = process.env.NO_MIN ? jsGabung : esbuild.transformSync(jsGabung, { minify: true, target: 'es2019', legalComments: 'none' }).code;
-const cssMin = esbuild.transformSync(css.join('\n'), { loader: 'css', minify: true }).code;
+const cssMin = process.env.NO_MIN_CSS ? css.join('\n') : esbuild.transformSync(css.join('\n'), { loader: 'css', minify: true }).code;
 const h = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10);
 const nmJs = 'app.' + h(jsMin) + '.js', nmCss = 'app.' + h(cssMin) + '.css';
 
